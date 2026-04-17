@@ -1,0 +1,88 @@
+"""Demo application that requires the MERA runtime.
+
+This demo assumes the EdgeCortix `mera` Python package is available and that
+MERA deployments exist at the provided paths. It intentionally does not fall
+back to any fake runtime — failures to import or initialise MERA will surface
+as errors so they can be caught during packaging/deployment for embedded use.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import time
+from typing import Optional
+
+import numpy as np
+
+from drpai.model_registry import ModelRegistry
+
+
+def _load_image(path: str) -> np.ndarray:
+    """Load an image file (JPEG/PNG) and return an HxWx3 uint8 array.
+
+    Uses Pillow; raises a helpful error if it's not installed.
+    """
+    try:
+        from PIL import Image
+    except Exception:
+        raise RuntimeError("Pillow is required to load images. Install it with 'pip install pillow'.")
+
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Image file not found: {path}")
+
+    with Image.open(path) as im:
+        im = im.convert("RGB")
+        return np.asarray(im)
+
+
+def _run_model(name: str, model_path: str, image_path: str) -> None:
+    """Create the model by name, attach the default runtime and run inference on the provided image.
+
+    The image (JPEG/PNG) path is provided by the CLI and will be loaded and
+    converted to an HxWx3 uint8 numpy array before preprocessing.
+    """
+    model = ModelRegistry.create(name)
+    model.load(model_path)
+
+    img = _load_image(image_path)
+
+    # Preprocess
+    t0 = time.perf_counter()
+    model_input = model.preprocess(img)
+    t1 = time.perf_counter()
+
+    # Inference
+    t2 = time.perf_counter()
+    raw_output = model.inference(model_input)
+    t3 = time.perf_counter()
+
+    # Postprocess
+    t4 = time.perf_counter()
+    result = model.postprocess(raw_output)
+    t5 = time.perf_counter()
+
+    preprocess_ms = (t1 - t0) * 1000.0
+    inference_ms = (t3 - t2) * 1000.0
+    postprocess_ms = (t5 - t4) * 1000.0
+    total_ms = (t5 - t0) * 1000.0
+
+    print(f"{name} result:", result)
+    print(f"  Preprocess latency:  {preprocess_ms:.3f} ms")
+    print(f"  Inference latency:   {inference_ms:.3f} ms")
+    print(f"  Postprocess latency: {postprocess_ms:.3f} ms")
+    print(f"  Total process time: {total_ms:.3f} ms")
+
+
+def main(argv: Optional[list[str]] = None) -> None:
+    parser = argparse.ArgumentParser(description="DRP-AI generic demo")
+    parser.add_argument("--model", help="Registered model name (e.g. hrnetv2, yolov8)", required=True)
+    parser.add_argument("--model_path", help="Path to model pre-compiled deployment folder", required=True)
+    parser.add_argument("--image", help="Path to input image (jpg/png)", required=True)
+    args = parser.parse_args(argv)
+
+    _run_model(args.model, args.model_path, args.image)
+
+
+if __name__ == "__main__":
+    main()

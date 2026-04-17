@@ -1,93 +1,155 @@
 # DRP-AI Deployment
 
+This repository provides the DRP-AI Python API implementation and a sample application for deploying AI models using DRP-AI and TVM.
 
+Supported DRP-AI Python models:
 
-## Getting started
+- YOLOv8 Detect
+- YOLOv8 OBB
+- YOLOX
+- MediaPipe
+- HRNetV2
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## 1. Folder structure
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+Repository layout (important files and folders):
 
-## Add your files
-
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
+```bash
+├── demo_app.py
+├── drpai/
+│   ├── __init__.py
+│   ├── drp_model.py
+│   ├── model_registry.py
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── hrnetv2.py
+│   │   ├── mediapipe.py
+│   │   ├── yolov8_detect.py
+│   │   ├── yolov8_obb.py
+│   │   └── yolox.py
+│   ├── runtime.py
+│   └── types.py
+├── mera-2.5.1-cp38-cp38-linux_aarch64.whl
+├── mera2_runtime-2.5.1-cp38-cp38-linux_aarch64.whl
+├── tvm-0.7.0.dev1602+g7c46cf6dc-cp38-cp38-linux_aarch64.whl
+├── hrnetv2_hands_fhd_crop/
+├── mp_handlandmark_fhd_crop/
+├── yolov8n_onnx/
+└── yolox_s_onnx/
 ```
-cd existing_repo
-git remote add origin https://partnergitlab.renesas.solutions/sst1/industrial/ws078/ai/drp-ai-deployment.git
-git branch -M main
-git push -uf origin main
+
+**Notes**
+
+- Wheel packages for the Python runtime and TVM (whl files) are available from the Renesas repository:
+  https://github.com/renesas-rz/rzv_drp-ai_tvm/tree/main/apps/python
+- Compile AI models for the target runtime ahead of deployment (e.g. `hrnetv2_hands_fhd_crop`, `yolov8n_onnx`).
+
+## 2. pyenv setup (RZV2H-RDK board)
+
+TVM and the provided wheel packages are built for Python 3.8, while Ubuntu 24.04 uses Python 3.12 by default. We recommend using `pyenv` to install and manage Python 3.8 on the board.
+
+If you already have Python 3.8 and `pyenv` installed, activate the environment:
+
+```bash
+source ~/.bashrc
+pyenv local 3.8.18
+python -m venv .venv
+source .venv/bin/activate
 ```
 
-## Integrate with your tools
+For a first-time setup, follow these steps:
 
-* [Set up project integrations](https://partnergitlab.renesas.solutions/sst1/industrial/ws078/ai/drp-ai-deployment/-/settings/integrations)
+1. Install build dependencies:
 
-## Collaborate with your team
+```bash
+sudo apt update
+sudo apt install -y build-essential curl git \
+  libssl-dev zlib1g-dev libbz2-dev libreadline-dev libsqlite3-dev \
+  libncursesw5-dev xz-utils tk-dev libxml2-dev libxmlsec1-dev \
+  libffi-dev liblzma-dev ca-certificates
+```
 
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+2. Install `pyenv`:
 
-## Test and Deploy
+```bash
+curl https://pyenv.run | bash
+```
 
-Use the built-in continuous integration in GitLab.
+Add the following to `~/.bashrc`:
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+```bash
+export PYENV_ROOT="$HOME/.pyenv"
+export PATH="$PYENV_ROOT/bin:$PATH"
+eval "$(pyenv init -)"
+```
 
-***
+Reload the shell:
 
-# Editing this README
+```bash
+source ~/.bashrc
+```
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+3. Install Python 3.8:
 
-## Suggestions for a good README
+```bash
+pyenv install 3.8.18
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+4. Use Python 3.8 for a project:
 
-## Name
-Choose a self-explaining name for your project.
+```bash
+mkdir myproject
+cd myproject
+pyenv local 3.8.18
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+5. Create and activate a virtual environment:
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python --version
+python3 -m pip install *.whl
+pip install opencv-python
+```
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+This keeps Python 3.8 isolated from the system Python.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## 3. AI Model demo app
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+The `demo_app.py` script demonstrates how to use the DRP-AI Python API. It supports quick switching between registered models via command-line arguments.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+Common arguments:
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+- `--model` : Registered model name (e.g. `hrnetv2`, `yolov8`)
+- `--model_path` : Path to the model's compiled deployment folder
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+### 3.1 MediaPipe model
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+```bash
+python3 demo_app.py --model mediapipe --model_path mp_handlandmark_fhd_crop
+```
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+### 3.2 YOLOv8 Detection model
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+```bash
+python3 demo_app.py --model yolov8_detect --model_path yolov8n_onnx
+```
 
-## License
-For open source projects, say how it is licensed.
+### 3.3 YOLOv8 OBB model
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+```bash
+python3 demo_app.py --model yolov8_obb --model_path yolov8n_onnx
+```
+
+### 3.4 HRNetV2 model
+
+```bash
+python3 demo_app.py --model hrnetv2 --model_path hrnetv2_hands_fhd_crop
+```
+
+### 3.5 YOLOX model
+
+```bash
+python3 demo_app.py --model yolox --model_path yolox_s_onnx
+```
