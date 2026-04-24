@@ -4,6 +4,9 @@ from dataclasses import dataclass
 from typing import Any, Optional, Tuple
 
 import numpy as np
+import cv2
+
+from ..debug import log_tensor_debug
 
 from ..drp_model import BaseModel
 from ..types import Keypoints
@@ -46,9 +49,21 @@ class MediaPipeHandLandmarkModel(BaseModel):
         if not isinstance(input_data, np.ndarray):
             raise TypeError("input_data must be a numpy.ndarray")
 
-        self._validate_size(input_data)
-
-        data = input_data.astype(np.float32, copy=False)
+        # Resize to configured input size when possible to avoid callers
+        # having to pre-resize images. If OpenCV is not available, fall
+        # back to validating the input size.
+        if self.config.input_size is not None and cv2 is not None:
+            target_h, target_w = self.config.input_size
+            try:
+                resized = cv2.resize(input_data, (int(target_w), int(target_h)), interpolation=cv2.INTER_LINEAR)
+            except Exception:
+                # If resize fails, fall back to validating original input
+                self._validate_size(input_data)
+                resized = input_data
+            data = resized.astype(np.float32, copy=False)
+        else:
+            self._validate_size(input_data)
+            data = input_data.astype(np.float32, copy=False)
 
         if self.config.to_rgb and data.ndim >= 3 and data.shape[-1] == 3:
             data = data[..., ::-1]
@@ -72,6 +87,11 @@ class MediaPipeHandLandmarkModel(BaseModel):
 
         if not tensors:
             return Keypoints(keypoints=np.zeros((0, 0, 2), dtype=np.float32), scores=None)
+
+        try:
+            log_tensor_debug("landmarks_tensor", tensors[0], model="mediapipe", task="keypoints", max_elements=24)
+        except Exception:
+            pass
 
         landmarks_tensor = np.asarray(tensors[0]).flatten()
 

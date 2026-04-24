@@ -8,6 +8,7 @@ import cv2
 
 from ..drp_model import BaseModel
 from ..types import Detections
+from ..debug import log_tensor_debug
 
 
 @dataclass
@@ -278,6 +279,10 @@ class YOLOXModel(BaseModel):
 
         for tensor in outputs:
             arr = np.asarray(tensor)
+            try:
+                log_tensor_debug("scale_tensor", arr, model="yolox", task="detection", max_elements=12)
+            except Exception:
+                pass
             if arr.size == 0:
                 continue
             if arr.ndim == 4 and arr.shape[0] == 1:
@@ -287,20 +292,25 @@ class YOLOXModel(BaseModel):
 
                 stride = float(target_w) / float(width)
 
-                # view as (C, H, W)
+                # view as (C, H, W) and operate in float32 for stability
                 view = arr[0]
+                if view.dtype != np.float32:
+                    view = view.astype(np.float32, copy=False)
 
                 for hh in range(height):
                     for ww in range(width):
-                        obj_conf = float(view[4, hh, ww])
+                        # Apply sigmoid to objectness logit
+                        obj_raw = float(view[4, hh, ww])
+                        obj_conf = 1.0 / (1.0 + float(np.exp(-obj_raw)))
                         if obj_conf < float(self.post_config.score_threshold):
                             continue
 
-                        # find best class
+                        # find best class (apply sigmoid to class logits)
                         if channels > 5:
-                            class_confs = view[5:5 + (channels - 5), hh, ww]
-                            max_class_id = int(np.argmax(class_confs))
-                            max_class_conf = float(class_confs[max_class_id])
+                            class_logits = view[5:5 + (channels - 5), hh, ww].astype(np.float32)
+                            class_probs = 1.0 / (1.0 + np.exp(-class_logits))
+                            max_class_id = int(np.argmax(class_probs))
+                            max_class_conf = float(class_probs[max_class_id])
                         else:
                             max_class_id = 0
                             max_class_conf = 1.0
@@ -311,8 +321,8 @@ class YOLOXModel(BaseModel):
 
                         cx = (float(view[0, hh, ww]) + float(ww)) * stride
                         cy = (float(view[1, hh, ww]) + float(hh)) * stride
-                        wval = float(np.exp(view[2, hh, ww])) * stride
-                        hval = float(np.exp(view[3, hh, ww])) * stride
+                        wval = float(np.exp(float(view[2, hh, ww]))) * stride
+                        hval = float(np.exp(float(view[3, hh, ww]))) * stride
 
                         if wval < 5.0 or hval < 5.0:
                             continue
@@ -333,6 +343,33 @@ class YOLOXModel(BaseModel):
         scores_np = np.asarray(confidences, dtype=np.float32)
         labels_np = np.asarray(class_ids, dtype=np.int64)
 
+        # Debug: show raw candidate boxes and scores
+        try:
+            log_tensor_debug("boxes_pre_nms", boxes_np, model="yolox", task="pre_nms", max_elements=12)
+            log_tensor_debug("scores_pre_nms", scores_np, model="yolox", task="pre_nms", max_elements=12)
+        except Exception:
+            pass
+
+        # Sanity filters: remove non-finite and degenerate boxes before NMS
+        if boxes_np.size == 0:
+            return Detections(boxes=np.zeros((0, 4), dtype=np.float32), scores=np.zeros((0,), dtype=np.float32), labels=np.zeros((0,), dtype=np.int64))
+
+        finite_mask = np.isfinite(boxes_np).all(axis=1) & np.isfinite(scores_np)
+        widths = boxes_np[:, 2] - boxes_np[:, 0]
+        heights = boxes_np[:, 3] - boxes_np[:, 1]
+        min_wh = 2.0
+        valid_wh = (widths >= min_wh) & (heights >= min_wh)
+        valid_mask = finite_mask & valid_wh
+
+        if not np.any(valid_mask):
+            return Detections(boxes=np.zeros((0, 4), dtype=np.float32), scores=np.zeros((0,), dtype=np.float32), labels=np.zeros((0,), dtype=np.int64))
+
+        if not np.all(valid_mask):
+            boxes_np = boxes_np[valid_mask]
+            scores_np = scores_np[valid_mask]
+            labels_np = labels_np[valid_mask]
+
+        # Run per-class NMS on filtered candidates
         keep_indices = _batched_nms(boxes_np, scores_np, labels_np, float(self.post_config.iou_threshold))
 
         if not keep_indices:
@@ -341,6 +378,14 @@ class YOLOXModel(BaseModel):
         kept_boxes = boxes_np[keep_indices]
         kept_scores = scores_np[keep_indices]
         kept_labels = labels_np[keep_indices]
+
+        # Debug: show kept candidates before mapping
+        try:
+            log_tensor_debug("kept_boxes_pre_map", kept_boxes, model="yolox", task="post_nms", max_elements=12)
+            log_tensor_debug("kept_scores_pre_map", kept_scores, model="yolox", task="post_nms", max_elements=12)
+            log_tensor_debug("kept_labels_pre_map", kept_labels, model="yolox", task="post_nms", max_elements=12)
+        except Exception:
+            pass
 
         # Map kept boxes back to original image coordinates if letterbox used
         if self._transform is not None and kept_boxes.size > 0:
@@ -351,8 +396,36 @@ class YOLOXModel(BaseModel):
             x1o, y1o = self._map_points_to_original(x1, y1)
             x2o, y2o = self._map_points_to_original(x2, y2)
             final_boxes = np.stack([x1o, y1o, x2o, y2o], axis=1).astype(np.float32)
+
+            # Clip to original image bounds and remove degenerate boxes
+            try:
+                orig_w = float(self._transform.get("orig_w", 0.0))
+                orig_h = float(self._transform.get("orig_h", 0.0))
+                final_boxes[:, 0] = np.clip(final_boxes[:, 0], 0.0, max(0.0, orig_w - 1.0))
+                final_boxes[:, 1] = np.clip(final_boxes[:, 1], 0.0, max(0.0, orig_h - 1.0))
+                final_boxes[:, 2] = np.clip(final_boxes[:, 2], 0.0, max(0.0, orig_w - 1.0))
+                final_boxes[:, 3] = np.clip(final_boxes[:, 3], 0.0, max(0.0, orig_h - 1.0))
+
+                widths_o = final_boxes[:, 2] - final_boxes[:, 0]
+                heights_o = final_boxes[:, 3] - final_boxes[:, 1]
+                valid_o = (widths_o >= 1.0) & (heights_o >= 1.0)
+                if not np.any(valid_o):
+                    return Detections(boxes=np.zeros((0, 4), dtype=np.float32), scores=np.zeros((0,), dtype=np.float32), labels=np.zeros((0,), dtype=np.int64))
+                if not np.all(valid_o):
+                    final_boxes = final_boxes[valid_o]
+                    kept_scores = kept_scores[valid_o]
+                    kept_labels = kept_labels[valid_o]
+            except Exception:
+                pass
         else:
             final_boxes = kept_boxes.astype(np.float32)
+
+        try:
+            log_tensor_debug("final_boxes", final_boxes, model="yolox", task="final", max_elements=12)
+            log_tensor_debug("final_scores", kept_scores, model="yolox", task="final", max_elements=12)
+            log_tensor_debug("final_labels", kept_labels, model="yolox", task="final", max_elements=12)
+        except Exception:
+            pass
 
         return Detections(boxes=final_boxes, scores=kept_scores.astype(np.float32), labels=kept_labels.astype(np.int64))
 

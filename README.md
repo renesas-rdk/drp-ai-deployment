@@ -12,30 +12,31 @@ Supported DRP-AI Python models:
 
 ## 1. Folder structure
 
-Repository layout (important files and folders):
-
 ```bash
-├── demo_app.py
-├── drpai/
-│   ├── __init__.py
-│   ├── drp_model.py
-│   ├── model_registry.py
-│   ├── models/
+├── drp-ai-deployment
+│   ├── demo_app.py                       <---- Main application
+│   ├── drpai/                            <---- DRP-AI Development Solution
 │   │   ├── __init__.py
-│   │   ├── hrnetv2.py
-│   │   ├── mediapipe.py
-│   │   ├── yolov8_detect.py
-│   │   ├── yolov8_obb.py
-│   │   └── yolox.py
-│   ├── runtime.py
-│   └── types.py
-├── mera-2.5.1-cp38-cp38-linux_aarch64.whl
-├── mera2_runtime-2.5.1-cp38-cp38-linux_aarch64.whl
-├── tvm-0.7.0.dev1602+g7c46cf6dc-cp38-cp38-linux_aarch64.whl
-├── hrnetv2_hands_fhd_crop/
-├── mp_handlandmark_fhd_crop/
-├── yolov8n_onnx/
-└── yolox_s_onnx/
+│   │   ├── drp_model.py
+│   │   ├── model_registry.py
+│   │   ├── models/
+│   │   │   ├── __init__.py
+│   │   │   ├── hrnetv2.py
+│   │   │   ├── mediapipe.py
+│   │   │   ├── yolov8_detect.py
+│   │   │   ├── yolov8_obb.py
+│   │   │   └── yolox.py
+│   │   ├── runtime.py
+│   │   └── types.py
+│   └── README.md                         <--- This document
+├── test_image/                           <--- Self-prepare test image
+├── mera-2.5.1-cp38-cp38-linux_aarch64.whl                      <--- Wheel python package
+├── mera2_runtime-2.5.1-cp38-cp38-linux_aarch64.whl             <--- Wheel python package
+├── tvm-0.7.0.dev1602+g7c46cf6dc-cp38-cp38-linux_aarch64.whl    <--- Wheel python package
+├── hrnetv2_hands_fhd_crop/               <--- Self-prepare AI model compile (HRNetV2)
+├── mp_handlandmark_fhd_crop/             <--- Self-prepare AI model compile (MediaPipe)
+├── yolov8n_onnx/                         <--- Self-prepare AI model compile (YOLOv8)
+└── yolox_s_onnx/                         <--- Self-prepare AI model compile (YOLOX)
 ```
 
 **Notes**
@@ -123,33 +124,36 @@ Common arguments:
 
 - `--model` : Registered model name (e.g. `hrnetv2`, `yolov8`)
 - `--model_path` : Path to the model's compiled deployment folder
+- `--image` : Path to the verification image
+
+Note: To enabled debug mode, using flag `DEBUG=1` in arugment to display more information about the inference result.
 
 ### 3.1 MediaPipe model
 
 ```bash
-python3 demo_app.py --model mediapipe --model_path mp_handlandmark_fhd_crop
+python3 demo_app.py --model mediapipe --model_path ../mp_handlandmark_fhd_crop --image ../test_image/hand_5.png
 ```
 
 ### 3.2 YOLOv8 Detection model
 
 ```bash
-python3 demo_app.py --model yolov8_detect --model_path yolov8n_onnx
+python3 demo_app.py --model yolov8_detect --model_path ../yolov8n_onnx --image ../test_image/object_1.jpg
 ```
 
 ### 3.3 YOLOv8 OBB model
 
 ```bash
-python3 demo_app.py --model yolov8_obb --model_path yolov8n_onnx
+python3 demo_app.py --model yolov8_obb --model_path ../yolov8n_onnx --image ../test_image/object_1.jpg
 ```
 
 ### 3.4 HRNetV2 model
 
 ```bash
-python3 demo_app.py --model hrnetv2 --model_path hrnetv2_hands_fhd_crop
+python3 demo_app.py --model hrnetv2 --model_path ../hrnetv2_hands_fhd_crop --image ../test_image/hand_5.png
 ```
 
 ### 3.5 YOLOX model
 
 ```bash
-python3 demo_app.py --model yolox --model_path yolox_s_onnx
+python3 demo_app.py --model yolox --model_path ../yolox_s_onnx --image ../test_image/object_1.jpg
 ```

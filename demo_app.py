@@ -14,6 +14,31 @@ import time
 from typing import Optional
 
 import numpy as np
+import sys
+import re
+
+# Allow env-style KEY=VALUE args (e.g. DEBUG=1)
+_ASSIGNMENT_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
+if len(sys.argv) > 1:
+    _new_args = [sys.argv[0]]
+    for _a in sys.argv[1:]:
+        m = _ASSIGNMENT_RE.match(_a)
+        if m and not _a.startswith("-"):
+            k = m.group(1)
+            v = m.group(2)
+            # set both the original case and upper-case envvars for compatibility
+            try:
+                os.environ.setdefault(k, v)
+            except Exception:
+                pass
+            try:
+                os.environ.setdefault(k.upper(), v)
+            except Exception:
+                pass
+        else:
+            _new_args.append(_a)
+    # replace in-place to keep references
+    sys.argv[:] = _new_args
 
 from drpai.model_registry import ModelRegistry
 

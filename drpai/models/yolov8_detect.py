@@ -8,6 +8,7 @@ import cv2
 
 from ..drp_model import BaseModel
 from ..types import Detections
+from ..debug import log_tensor_debug
 
 
 @dataclass
@@ -24,6 +25,13 @@ class YOLOv8PreprocessConfig:
 class YOLOv8PostprocessConfig:
     score_threshold: float = 0.25
     nms_iou_threshold: float = 0.45
+    # Softmax fallback controls: enable only when helpful; cap candidates
+    softmax_fallback_enabled: bool = True
+    softmax_fallback_topk: int = 300
+    # If None, fallback uses max(self.score_threshold*0.5, 0.05)
+    softmax_fallback_score_threshold: Optional[float] = None
+    # Per-class pre-NMS top-k
+    pre_nms_topk: Optional[int] = 1
 
 
 REG_MAX = 16
@@ -298,10 +306,19 @@ class YOLOv8Model(BaseModel):
         prediction_tensors = []
         dfl_tensors = []
         for i, t in enumerate(model_output):
-            if i % 2 == 0:
-                prediction_tensors.append(np.asarray(t))
-            else:
-                dfl_tensors.append(np.asarray(t))
+            arr = np.asarray(t)
+            try:
+                if i % 2 == 0:
+                    log_tensor_debug("prediction_tensor", arr, model="yolov8", task="prediction", max_elements=12)
+                    prediction_tensors.append(arr)
+                else:
+                    log_tensor_debug("dfl_tensor", arr, model="yolov8", task="dfl", max_elements=12)
+                    dfl_tensors.append(arr)
+            except Exception:
+                if i % 2 == 0:
+                    prediction_tensors.append(arr)
+                else:
+                    dfl_tensors.append(arr)
 
         if len(prediction_tensors) == 0 or len(dfl_tensors) == 0:
             return self._fallback_postprocess(model_output)
@@ -314,31 +331,141 @@ class YOLOv8Model(BaseModel):
 
         class_scores = preds[:, 4 : 4 + num_classes]
 
-        if self._dfl_mode() == 0:
-            class_probs = class_scores
-            pred_class = np.argmax(class_probs, axis=1)
-            max_pred = class_probs[np.arange(num_grid_points), pred_class]
-            probabilities = max_pred
-            mask = probabilities > self.post_config.score_threshold
-        elif self._dfl_mode() == 1:
-            pred_class = np.argmax(class_scores, axis=1)
-            max_pred = class_scores[np.arange(num_grid_points), pred_class]
-            probabilities = 1.0 / (1.0 + np.exp(-max_pred))
+        # Heuristic: detect if `class_scores` contains log-softmax (log-prob)
+        # outputs. If so, convert using exp() when computing probabilities
+        # rather than using sigmoid/logit math. This handles models that
+        # emit log-probabilities instead of logits.
+        pred_is_log_softmax = False
+        try:
+            if num_grid_points > 0 and num_classes > 0:
+                # sample up to 256 rows across grid points for efficiency
+                sample_n = min(256, num_grid_points)
+                idx = np.linspace(0, num_grid_points - 1, num=sample_n, dtype=int)
+                rows = class_scores[idx].astype(np.float64, copy=False)
+                # compute log-sum-exp per row in a stable way
+                row_max = np.max(rows, axis=1, keepdims=True)
+                lse = (row_max.ravel() + np.log(np.sum(np.exp(rows - row_max), axis=1) + 1e-12))
+                # for log-softmax outputs, lse should be close to 0 (log(1))
+                if float(np.median(np.abs(lse))) < 0.1:
+                    pred_is_log_softmax = True
+        except Exception:
+            pred_is_log_softmax = False
+
+        try:
+            log_tensor_debug("pred_is_log_softmax", np.array([1.0 if pred_is_log_softmax else 0.0], dtype=np.float32), model="yolov8", task="detection", max_elements=1)
+        except Exception:
+            pass
+
+        # Determine predicted class per grid and compute detection probabilities
+        pred_class = np.argmax(class_scores, axis=1)
+        max_pred = class_scores[np.arange(num_grid_points), pred_class]
+
+        if pred_is_log_softmax:
+            # class_scores are log-probabilities -> use exp to get probability
+            try:
+                probabilities = np.exp(max_pred.astype(np.float32, copy=False))
+            except Exception:
+                probabilities = np.exp(max_pred.astype(np.float64)).astype(np.float32)
             mask = probabilities > self.post_config.score_threshold
         else:
-            pred_class = np.argmax(class_scores, axis=1)
-            max_pred = class_scores[np.arange(num_grid_points), pred_class]
-            th = self.post_config.score_threshold
-            if th <= 0:
-                th_logit = -np.finfo(np.float32).max
-            elif th >= 1:
-                th_logit = np.finfo(np.float32).max
+            if self._dfl_mode() == 0:
+                probabilities = max_pred
+                mask = probabilities > self.post_config.score_threshold
+            elif self._dfl_mode() == 1:
+                probabilities = 1.0 / (1.0 + np.exp(-max_pred))
+                mask = probabilities > self.post_config.score_threshold
             else:
-                th_logit = np.log(th / (1.0 - th))
-            mask = max_pred > th_logit
-            probabilities = 1.0 / (1.0 + np.exp(-max_pred))
+                th = self.post_config.score_threshold
+                if th <= 0:
+                    th_logit = -np.finfo(np.float32).max
+                elif th >= 1:
+                    th_logit = np.finfo(np.float32).max
+                else:
+                    th_logit = np.log(th / (1.0 - th))
+                mask = max_pred > th_logit
+                probabilities = 1.0 / (1.0 + np.exp(-max_pred))
 
         keep_idx = np.where(mask)[0]
+
+        # If no candidates survived thresholding, perform a guarded softmax-per-row
+        # fallback. The fallback is capped and tunable via the post_config to
+        # avoid producing thousands of noisy candidates on some exports.
+        if keep_idx.size == 0 and getattr(self.post_config, "softmax_fallback_enabled", True):
+            try:
+                # compute per-row softmax probability for the predicted class
+                rows = class_scores.astype(np.float64, copy=False)
+                row_max = np.max(rows, axis=1, keepdims=True)
+                exps = np.exp(rows - row_max)
+                sum_exps = np.sum(exps, axis=1) + 1e-12
+                probs_softmax = (exps[np.arange(rows.shape[0]), pred_class] / sum_exps).astype(np.float32)
+
+                # determine fallback threshold (configurable)
+                fb_th = getattr(self.post_config, "softmax_fallback_score_threshold", None)
+                if fb_th is None:
+                    fb_th = max(self.post_config.score_threshold * 0.5, 0.05)
+
+                mask2 = probs_softmax > float(fb_th)
+                try:
+                    log_tensor_debug("softmax_fallback_mask_sum", np.array([float(np.sum(mask2))], dtype=np.float32), model="yolov8", task="detection", max_elements=1)
+                except Exception:
+                    pass
+
+                # enforce a top-k cap to limit explosion of candidates
+                topk = int(getattr(self.post_config, "softmax_fallback_topk", 300))
+                if not np.any(mask2):
+                    order_all = np.argsort(probs_softmax)[::-1]
+                    chosen = order_all[:topk]
+                    mask2 = np.zeros_like(mask2, dtype=bool)
+                    mask2[chosen] = True
+                else:
+                    idxs = np.where(mask2)[0]
+                    if idxs.size > topk:
+                        order = np.argsort(probs_softmax[idxs])[::-1]
+                        keep_selected = idxs[order[:topk]]
+                        mask_new = np.zeros_like(mask2, dtype=bool)
+                        mask_new[keep_selected] = True
+                        mask2 = mask_new
+
+                if np.any(mask2):
+                    probabilities = probs_softmax
+                    mask = mask2
+                    keep_idx = np.where(mask)[0]
+                    try:
+                        log_tensor_debug("softmax_fallback_used", np.array([1.0], dtype=np.float32), model="yolov8", task="detection", max_elements=1)
+                    except Exception:
+                        pass
+                else:
+                    try:
+                        log_tensor_debug("softmax_fallback_used", np.array([0.0], dtype=np.float32), model="yolov8", task="detection", max_elements=1)
+                    except Exception:
+                        pass
+            except Exception:
+                # fallback failed silently; keep original empty result
+                pass
+
+        # Apply optional per-class pre-NMS top-k filtering to limit candidates
+        pre_nms_topk = getattr(self.post_config, "pre_nms_topk", None)
+        if pre_nms_topk is not None and keep_idx.size > 0:
+            try:
+                k = int(pre_nms_topk)
+                if k > 0:
+                    pred_classes_keep = pred_class[keep_idx]
+                    probs_keep = probabilities[keep_idx]
+                    chosen_local: list[int] = []
+                    for cls in np.unique(pred_classes_keep):
+                        cls_idxs = np.where(pred_classes_keep == cls)[0]
+                        if cls_idxs.size > k:
+                            cls_probs = probs_keep[cls_idxs]
+                            order = np.argsort(cls_probs)[::-1][:k]
+                            sel = cls_idxs[order]
+                            chosen_local.extend(sel.tolist())
+                        else:
+                            chosen_local.extend(cls_idxs.tolist())
+                    if len(chosen_local) < keep_idx.size:
+                        keep_idx = keep_idx[np.array(chosen_local, dtype=np.int64)]
+            except Exception:
+                # If pre-NMS filtering fails, continue with original keep_idx
+                pass
 
         centers_x = preds[keep_idx, 0]
         centers_y = preds[keep_idx, 1]
@@ -360,6 +487,23 @@ class YOLOv8Model(BaseModel):
         pred_class_sub = pred_class[keep_idx].astype(np.int64)
         scores_sub = probabilities[keep_idx].astype(np.float32)
 
+        # Debug: log pre-NMS candidate count and a top-k sample (x1,y1,x2,y2,score,label)
+        try:
+            cand_count = int(scores_sub.shape[0])
+            log_tensor_debug("pre_nms_candidate_count", np.array([float(cand_count)], dtype=np.float32), model="yolov8", task="pre_nms", max_elements=1)
+            if cand_count > 0:
+                top_n = min(50, cand_count)
+                order = scores_sub.argsort()[::-1]
+                sel = order[:top_n]
+                cand_arr = np.hstack([
+                    boxes_xyxy[sel],
+                    scores_sub[sel].reshape(-1, 1),
+                    pred_class_sub[sel].reshape(-1, 1).astype(np.float32),
+                ]).astype(np.float32)
+                log_tensor_debug("pre_nms_candidates", cand_arr, model="yolov8", task="pre_nms", max_elements=top_n * 6)
+        except Exception:
+            pass
+
         # Class-wise NMS
         final_keep: list[int] = []
         for cls in np.unique(pred_class_sub):
@@ -377,5 +521,41 @@ class YOLOv8Model(BaseModel):
         boxes_final = boxes_xyxy[final_keep]
         scores_final = scores_sub[final_keep]
         labels_final = pred_class_sub[final_keep]
+
+        # Clip final boxes to original image bounds and remove degenerate boxes
+        if boxes_final.shape[0] > 0 and self._transform is not None:
+            ow = float(self._transform.get("orig_w", 0.0))
+            oh = float(self._transform.get("orig_h", 0.0))
+            boxes_final[:, 0] = np.clip(boxes_final[:, 0], 0.0, max(0.0, ow - 1.0))
+            boxes_final[:, 1] = np.clip(boxes_final[:, 1], 0.0, max(0.0, oh - 1.0))
+            boxes_final[:, 2] = np.clip(boxes_final[:, 2], 0.0, max(0.0, ow - 1.0))
+            boxes_final[:, 3] = np.clip(boxes_final[:, 3], 0.0, max(0.0, oh - 1.0))
+
+        # Filter out boxes that are too small or degenerate (width/height < 1px)
+        if boxes_final.shape[0] > 0:
+            widths = boxes_final[:, 2] - boxes_final[:, 0]
+            heights = boxes_final[:, 3] - boxes_final[:, 1]
+            good_mask = np.logical_and(widths >= 1.0, heights >= 1.0)
+            if not np.all(good_mask):
+                boxes_final = boxes_final[good_mask]
+                scores_final = scores_final[good_mask]
+                labels_final = labels_final[good_mask]
+
+        # Debug: log post-NMS kept count and a top-k sample (x1,y1,x2,y2,score,label)
+        try:
+            kept_count = int(scores_final.shape[0])
+            log_tensor_debug("post_nms_kept_count", np.array([float(kept_count)], dtype=np.float32), model="yolov8", task="post_nms", max_elements=1)
+            if kept_count > 0:
+                top_n2 = min(50, kept_count)
+                ord2 = scores_final.argsort()[::-1]
+                sel2 = ord2[:top_n2]
+                kept_arr = np.hstack([
+                    boxes_final[sel2],
+                    scores_final[sel2].reshape(-1, 1),
+                    labels_final[sel2].reshape(-1, 1).astype(np.float32),
+                ]).astype(np.float32)
+                log_tensor_debug("post_nms_kept", kept_arr, model="yolov8", task="post_nms", max_elements=top_n2 * 6)
+        except Exception:
+            pass
 
         return Detections(boxes=boxes_final, scores=scores_final, labels=labels_final)

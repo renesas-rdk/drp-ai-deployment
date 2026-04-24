@@ -10,6 +10,7 @@ import cv2
 from .yolov8_detect import YOLOv8PreprocessConfig, YOLOv8PostprocessConfig, REG_MAX, YOLOv8Model
 from ..drp_model import BaseModel
 from ..types import OBBDetections
+from ..debug import log_tensor_debug
 
 
 @dataclass
@@ -324,10 +325,19 @@ class YOLOv8OBBModel(BaseModel):
             prediction_tensors = []
             dfl_tensors = []
             for i, t in enumerate(model_output):
-                if i % 2 == 0:
-                    prediction_tensors.append(np.asarray(t))
-                else:
-                    dfl_tensors.append(np.asarray(t))
+                arr = np.asarray(t)
+                try:
+                    if i % 2 == 0:
+                        log_tensor_debug("prediction_tensor", arr, model="yolov8_obb", task="prediction", max_elements=12)
+                        prediction_tensors.append(arr)
+                    else:
+                        log_tensor_debug("dfl_tensor", arr, model="yolov8_obb", task="dfl", max_elements=12)
+                        dfl_tensors.append(arr)
+                except Exception:
+                    if i % 2 == 0:
+                        prediction_tensors.append(arr)
+                    else:
+                        dfl_tensors.append(arr)
 
             if len(prediction_tensors) == 0 or len(dfl_tensors) == 0:
                 return OBBDetections(centers=np.zeros((0, 2), dtype=np.float32), sizes=np.zeros((0, 2), dtype=np.float32), angles=np.zeros((0,), dtype=np.float32), scores=np.zeros((0,), dtype=np.float32), labels=np.zeros((0,), dtype=np.int64))
@@ -399,13 +409,29 @@ class YOLOv8OBBModel(BaseModel):
 
         # first n-3 entries are alternating pred/dfl
         for i, t in enumerate(model_output[:-3]):
-            if i % 2 == 0:
-                prediction_tensors.append(np.asarray(t))
-            else:
-                dfl_tensors.append(np.asarray(t))
+            arr = np.asarray(t)
+            try:
+                if i % 2 == 0:
+                    log_tensor_debug("prediction_tensor", arr, model="yolov8_obb", task="prediction", max_elements=12)
+                    prediction_tensors.append(arr)
+                else:
+                    log_tensor_debug("dfl_tensor", arr, model="yolov8_obb", task="dfl", max_elements=12)
+                    dfl_tensors.append(arr)
+            except Exception:
+                if i % 2 == 0:
+                    prediction_tensors.append(arr)
+                else:
+                    dfl_tensors.append(arr)
 
         # last 3 are angles
-        angles_tensors = [np.asarray(x) for x in model_output[-3:]]
+        angles_tensors = []
+        for idx, x in enumerate(model_output[-3:]):
+            arr = np.asarray(x)
+            try:
+                log_tensor_debug(f"angle_tensor_{idx}", arr, model="yolov8_obb", task="angle", max_elements=12)
+            except Exception:
+                pass
+            angles_tensors.append(arr)
 
         dfl_all_out, sigmoid_all_out, angle_all_out = self._postprocess_dfl_predictions_obb(prediction_tensors, dfl_tensors, angles_tensors)
 

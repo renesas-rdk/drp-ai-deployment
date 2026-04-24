@@ -7,6 +7,7 @@ import numpy as np
 
 from ..drp_model import BaseModel
 from ..types import Keypoints
+from ..debug import log_tensor_debug
 
 
 @dataclass
@@ -146,6 +147,10 @@ class HRNetV2Model(BaseModel):
         `(N,K,2)` and scores as `(N,K)` (N==1 for non-batched inputs).
         """
         arr = np.asarray(heatmaps)
+        try:
+            log_tensor_debug("heatmap_tensor", arr, model="hrnetv2", task="keypoints", max_elements=16)
+        except Exception:
+            pass
         if arr.ndim == 3:
             # Try (K,H,W)
             try:
