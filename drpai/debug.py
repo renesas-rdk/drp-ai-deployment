@@ -16,9 +16,7 @@ logger = logging.getLogger("drpai.debug")
 
 
 # Determine whether debug logging is enabled. This checks, in order:
-#  - environment variables `DEBUG` (values: 1/true/on/yes)
-#  - command-line args of the form `DEBUG=1` (useful on
-#    Windows where prefixing the command with `DEBUG=1` doesn't set envvars)
+#  - environment variable `DEBUG` (values: 1/true/on/yes)
 def _parse_bool(s: Optional[str]) -> Optional[bool]:
     if s is None:
         return None
@@ -31,21 +29,20 @@ def _parse_bool(s: Optional[str]) -> Optional[bool]:
 
 
 def _detect_debug_enabled() -> bool:
-    # Check environment variables first
-    for name in ("DEBUG"):
-        v = os.environ.get(name)
-        b = _parse_bool(v)
-        if b is True:
-            return True
-        if b is False:
-            return False
+    # Check environment variable `DEBUG` first (no loop needed for a single name)
+    v = os.environ.get("DEBUG")
+    b = _parse_bool(v)
+    if b is True:
+        return True
+    if b is False:
+        return False
 
     # Check argv for patterns like DEBUG=1 (handles `python demo_app.py DEBUG=1`)
     try:
         for a in sys.argv[1:]:
             if "=" in a:
                 k, v = a.split("=", 1)
-                if k.upper() in ("DEBUG"):
+                if k.upper() == "DEBUG":
                     b = _parse_bool(v)
                     if b is True:
                         return True
@@ -83,9 +80,15 @@ def log_tensor_debug(name: str, arr: Any, *, model: Optional[str] = None, task: 
     standard `logging` module. The function never raises; failures are
     caught and reported to the logger.
     """
-    # Respect global debug enable flag
+    # Respect global debug enable flag. Re-check environment/argv in case
+    # debug was enabled after this module was imported (helps when callers
+    # set DEBUG via `demo_app.py` argv-processing).
+    global _DEBUG_ENABLED
     if not _DEBUG_ENABLED:
-        return
+        if _detect_debug_enabled():
+            _DEBUG_ENABLED = True
+        else:
+            return
 
     a = _safe_asarray(arr)
     header = f"drpai.debug:{model or 'unknown'}:{task or 'unknown'}:{name}"

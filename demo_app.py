@@ -12,12 +12,17 @@ import argparse
 import os
 import time
 from typing import Optional
-
 import numpy as np
 import sys
 import re
 
-# Allow env-style KEY=VALUE args (e.g. DEBUG=1)
+from drpai.model_registry import ModelRegistry
+from drpai.types import Keypoints
+from drpai.debug import log_tensor_debug
+import cv2
+from utility import draw_result
+
+# Allow env-style `DEBUG=1` argv token to enable debug; keep other tokens.
 _ASSIGNMENT_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
 if len(sys.argv) > 1:
     _new_args = [sys.argv[0]]
@@ -26,22 +31,17 @@ if len(sys.argv) > 1:
         if m and not _a.startswith("-"):
             k = m.group(1)
             v = m.group(2)
-            # set both the original case and upper-case envvars for compatibility
-            try:
-                os.environ.setdefault(k, v)
-            except Exception:
-                pass
-            try:
-                os.environ.setdefault(k.upper(), v)
-            except Exception:
-                pass
+            if k.upper() == "DEBUG":
+                try:
+                    os.environ.setdefault("DEBUG", v)
+                except Exception:
+                    pass
+            else:
+                _new_args.append(_a)
         else:
             _new_args.append(_a)
     # replace in-place to keep references
     sys.argv[:] = _new_args
-
-from drpai.model_registry import ModelRegistry
-
 
 def _load_image(path: str) -> np.ndarray:
     """Load an image file (JPEG/PNG) and return an HxWx3 uint8 array.
@@ -97,6 +97,47 @@ def _run_model(name: str, model_path: str, image_path: str) -> None:
     print(f"  Inference latency:   {inference_ms:.3f} ms")
     print(f"  Postprocess latency: {postprocess_ms:.3f} ms")
     print(f"  Total process time: {total_ms:.3f} ms")
+    try:
+        options = {"is_rgb": True, "display_scores": False, "label_map": getattr(model, "label_map", None)}
+        draw_img = img.copy()
+        # If the model produced keypoints in model input pixel space, resize
+        # the input image to the model input size before drawing so coordinates align.
+        if isinstance(result, Keypoints):
+            target_size = None
+            # Prefer model-specific config.input_size when available
+            if hasattr(model, "config") and getattr(model.config, "input_size", None) is not None:
+                target_size = model.config.input_size
+            else:
+                try:
+                    si = model.get_shape_info().input_shape
+                    if si and len(si) >= 2:
+                        # heuristics: take last two dims as (H, W)
+                        target_size = (int(si[-2]), int(si[-1]))
+                except Exception:
+                    target_size = None
+            if target_size is not None:
+                try:
+                    # Log the target visualization size for debugging purposes
+                    log_tensor_debug("visual_target_size", np.asarray(target_size, dtype=np.int32), model=name, task="visualization")
+                except Exception:
+                    pass
+                th, tw = int(target_size[0]), int(target_size[1])
+                try:
+                    draw_img = cv2.resize(img.copy(), (tw, th), interpolation=cv2.INTER_LINEAR)
+                except Exception:
+                    # fallback to original image if resize fails
+                    draw_img = img.copy()
+
+        vis = draw_result(draw_img, name, result, options=options)
+        base, ext = os.path.splitext(os.path.basename(image_path))
+        out_name = f"{base}_{name}_vis{ext}"
+        out_path = os.path.join(os.path.dirname(image_path) or ".", out_name)
+        if not cv2.imwrite(out_path, vis):
+            print(f"Failed to save visualization: {out_path}")
+        else:
+            print(f"Saved visualization: {out_path}")
+    except Exception as e:
+        print(f"Visualization failed: {e}")
 
 
 def main(argv: Optional[list[str]] = None) -> None:
