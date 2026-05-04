@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Optional, Tuple
 
 import numpy as np
+import cv2
 
 from ..drp_model import BaseModel
 from ..types import Keypoints
@@ -43,9 +44,10 @@ class HRNetV2Model(BaseModel):
         if not isinstance(input_data, np.ndarray):
             raise TypeError("input_data must be a numpy.ndarray")
 
-        self._validate_size(input_data)
+        data = self._resize_if_needed(input_data)
+        self._validate_size(data)
 
-        data = input_data.astype(np.float32, copy=False)
+        data = data.astype(np.float32, copy=False)
 
         if self.config.to_rgb and data.ndim >= 3 and data.shape[-1] == 3:
             data = data[..., ::-1]
@@ -88,6 +90,25 @@ class HRNetV2Model(BaseModel):
     def _add_batch_if_needed(self, data: np.ndarray) -> np.ndarray:
         if self.config.add_batch_dim and data.ndim == 3:
             return np.expand_dims(data, axis=0)
+        return data
+
+    def _resize_if_needed(self, data: np.ndarray) -> np.ndarray:
+        if self.config.input_size is None:
+            return data
+        if cv2 is None:
+            return data
+
+        target_h, target_w = self.config.input_size
+        src_h, src_w = self._infer_hw(data)
+        if (src_h, src_w) == (target_h, target_w):
+            return data
+
+        # Expect demo input as HWC (or HW). For unsupported layouts, keep original
+        # and let _validate_size raise a clear error.
+        if data.ndim == 2:
+            return cv2.resize(data, (int(target_w), int(target_h)), interpolation=cv2.INTER_LINEAR)
+        if data.ndim == 3 and data.shape[-1] in (1, 3):
+            return cv2.resize(data, (int(target_w), int(target_h)), interpolation=cv2.INTER_LINEAR)
         return data
 
     def _validate_size(self, data: np.ndarray) -> None:
@@ -152,6 +173,14 @@ class HRNetV2Model(BaseModel):
         except Exception:
             pass
         if arr.ndim == 3:
+            # Prefer layout by shape heuristic when unambiguous:
+            # (K,H,W) usually has H==W and K!=H.
+            if arr.shape[1] == arr.shape[2] and arr.shape[0] != arr.shape[1]:
+                return self._heatmap_flat_to_coords(arr)
+            # (H,W,K) usually has H==W and K!=H.
+            if arr.shape[0] == arr.shape[1] and arr.shape[2] != arr.shape[0]:
+                return self._heatmap_flat_to_coords(np.transpose(arr, (2, 0, 1)))
+
             # Try (K,H,W)
             try:
                 coords1, scores1 = self._heatmap_flat_to_coords(arr)
@@ -175,6 +204,14 @@ class HRNetV2Model(BaseModel):
             raise ValueError("Unable to interpret 3D output as heatmaps or keypoints")
 
         if arr.ndim == 4:
+            # Prefer layout by shape heuristic when unambiguous:
+            # (N,K,H,W) usually has H==W and K!=H.
+            if arr.shape[2] == arr.shape[3] and arr.shape[1] != arr.shape[2]:
+                return self._heatmap_batch_flat_to_coords(arr)
+            # (N,H,W,K) usually has H==W and K!=H.
+            if arr.shape[1] == arr.shape[2] and arr.shape[3] != arr.shape[1]:
+                return self._heatmap_batch_flat_to_coords(np.transpose(arr, (0, 3, 1, 2)))
+
             # Try (N,K,H,W)
             try:
                 coords1, scores1 = self._heatmap_batch_flat_to_coords(arr)
@@ -201,61 +238,52 @@ class HRNetV2Model(BaseModel):
     def _heatmap_flat_to_coords(self, hm: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Convert (K,H,W) heatmaps to (1,K,2) coords and (1,K) scores.
 
-        Uses a soft-argmax (expectation) over the spatial softmax to produce
-        sub-pixel (floating) coordinates rather than integer argmaxes.
+        Uses hard argmax per keypoint channel. This is more stable for sparse
+        quantized heatmaps than spatial soft-argmax, which can collapse
+        coordinates toward the heatmap center when activations are near-uniform.
         """
         if hm.ndim != 3:
             raise ValueError("Expected 3D heatmap (K,H,W)")
         K, H, W = hm.shape
-        # Flatten spatial dims for vectorised processing
-        flat = hm.reshape(K, -1).astype(np.float64)
-
-        # Peak scores (pre-softmax) - keep as a simple confidence measure
-        scores = np.max(flat, axis=1).astype(np.float32)
-
-        # Softmax for each keypoint over spatial locations (numerically stable)
-        max_per_k = np.max(flat, axis=1, keepdims=True)
-        exps = np.exp(flat - max_per_k)
-        sums = np.sum(exps, axis=1, keepdims=True)
-        probs = exps / (sums + 1e-12)
-
-        # Spatial coordinate vectors for flattened indices (row-major: y*W + x)
-        xs_flat = np.tile(np.arange(W, dtype=np.float64), H)
-        ys_flat = np.repeat(np.arange(H, dtype=np.float64), W)
-
-        xs = probs.dot(xs_flat)
-        ys = probs.dot(ys_flat)
-
+        flat = hm.reshape(K, -1).astype(np.float32)
+        idx = np.argmax(flat, axis=1).astype(np.int64)
+        scores = flat[np.arange(K), idx].astype(np.float32)
+        xs = (idx % W).astype(np.float32)
+        ys = (idx // W).astype(np.float32)
         coords = np.stack([xs, ys], axis=1).astype(np.float32)
+
+        # Map heatmap coordinates to model-input pixel space.
+        if self.config.input_size is not None:
+            in_h, in_w = self.config.input_size
+            sx = float(in_w) / float(W)
+            sy = float(in_h) / float(H)
+            coords[:, 0] *= sx
+            coords[:, 1] *= sy
+
         return coords[None, ...], scores[None, ...]
 
     def _heatmap_batch_flat_to_coords(self, hm: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Convert (N,K,H,W) heatmaps to (N,K,2) coords and (N,K) scores.
-
-        Uses soft-argmax per (N,K) heatmap to obtain sub-pixel coordinates.
-        """
+        """Convert (N,K,H,W) heatmaps to (N,K,2) coords and (N,K) scores."""
         if hm.ndim != 4:
             raise ValueError("Expected 4D heatmap (N,K,H,W)")
         N, K, H, W = hm.shape
-        flat = hm.reshape(N, K, -1).astype(np.float64)
+        flat = hm.reshape(N, K, -1).astype(np.float32)
+        idx = np.argmax(flat, axis=2).astype(np.int64)
+        n_idx = np.arange(N)[:, None]
+        k_idx = np.arange(K)[None, :]
+        scores = flat[n_idx, k_idx, idx].astype(np.float32)
+        xs = (idx % W).astype(np.float32)
+        ys = (idx // W).astype(np.float32)
+        coords = np.stack([xs, ys], axis=2).astype(np.float32)
 
-        # Peak scores
-        scores = np.max(flat, axis=2).astype(np.float32)
+        # Map heatmap coordinates to model-input pixel space.
+        if self.config.input_size is not None:
+            in_h, in_w = self.config.input_size
+            sx = float(in_w) / float(W)
+            sy = float(in_h) / float(H)
+            coords[..., 0] *= sx
+            coords[..., 1] *= sy
 
-        # Softmax per (n,k)
-        max_per = np.max(flat, axis=2, keepdims=True)
-        exps = np.exp(flat - max_per)
-        sums = np.sum(exps, axis=2, keepdims=True)
-        probs = exps / (sums + 1e-12)
-
-        xs_flat = np.tile(np.arange(W, dtype=np.float64), H)
-        ys_flat = np.repeat(np.arange(H, dtype=np.float64), W)
-
-        # Compute expectation over spatial positions
-        xs = np.einsum('nkw,w->nk', probs, xs_flat).astype(np.float32)
-        ys = np.einsum('nkw,w->nk', probs, ys_flat).astype(np.float32)
-
-        coords = np.stack([xs, ys], axis=2)
         return coords, scores
 
     def _infer_hw(self, data: np.ndarray) -> tuple[int, int]:
