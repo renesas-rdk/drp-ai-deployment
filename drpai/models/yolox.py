@@ -9,6 +9,7 @@ import cv2
 from ..drp_model import BaseModel
 from ..types import Detections
 from ..debug import log_tensor_debug
+from ..utils import TransformParams, map_coordinates_to_original
 
 
 @dataclass
@@ -93,7 +94,7 @@ class YOLOXModel(BaseModel):
         self.post_config = post_config or YOLOXPostprocessConfig()
         super().__init__(preprocessor=None, postprocessor=None, runtime=runtime, model_metadata=model_metadata)
 
-        self._transform: Optional[dict] = None
+        self._transform: Optional[TransformParams] = None
 
     
 
@@ -153,31 +154,21 @@ class YOLOXModel(BaseModel):
         if self.config.add_batch_dim and data.ndim == 3:
             data = np.expand_dims(data, axis=0)
 
-        self._transform = {
-            "scale": float(r),
-            "pad_x": float(left),
-            "pad_y": float(top),
-            "orig_w": float(orig_w),
-            "orig_h": float(orig_h),
-        }
+        self._transform = TransformParams(
+            original_size=(float(orig_w), float(orig_h)),
+            original_roi=(0.0, 0.0, float(orig_w), float(orig_h)),
+            preprocessed_roi_scale=float(r),
+            preprocessed_roi_padding=(float(left), float(top), 0.0, 0.0),
+            sw_preprocess=True,
+            processed=True,
+        )
 
         return data
 
     def _map_points_to_original(self, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         if self._transform is None:
             return x, y
-        r = self._transform["scale"]
-        left = self._transform["pad_x"]
-        top = self._transform["pad_y"]
-
-        x_unpad = x - left
-        y_unpad = y - top
-        x_orig = x_unpad / r
-        y_orig = y_unpad / r
-
-        x_orig = np.clip(x_orig, 0.0, max(0.0, self._transform["orig_w"] - 1.0))
-        y_orig = np.clip(y_orig, 0.0, max(0.0, self._transform["orig_h"] - 1.0))
-        return x_orig, y_orig
+        return map_coordinates_to_original(x, y, self._transform)
 
     def postprocess(self, model_output: Any) -> Detections:
         # Dict-style outputs
@@ -399,8 +390,8 @@ class YOLOXModel(BaseModel):
 
             # Clip to original image bounds and remove degenerate boxes
             try:
-                orig_w = float(self._transform.get("orig_w", 0.0))
-                orig_h = float(self._transform.get("orig_h", 0.0))
+                orig_w = float(self._transform.original_size[0])
+                orig_h = float(self._transform.original_size[1])
                 final_boxes[:, 0] = np.clip(final_boxes[:, 0], 0.0, max(0.0, orig_w - 1.0))
                 final_boxes[:, 1] = np.clip(final_boxes[:, 1], 0.0, max(0.0, orig_h - 1.0))
                 final_boxes[:, 2] = np.clip(final_boxes[:, 2], 0.0, max(0.0, orig_w - 1.0))

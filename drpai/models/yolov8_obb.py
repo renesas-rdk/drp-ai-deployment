@@ -11,6 +11,7 @@ from .yolov8_detect import YOLOv8PreprocessConfig, YOLOv8PostprocessConfig, REG_
 from ..drp_model import BaseModel
 from ..types import OBBDetections
 from ..debug import log_tensor_debug
+from ..utils import TransformParams, map_coordinates_to_original
 
 
 @dataclass
@@ -44,7 +45,7 @@ class YOLOv8OBBModel(BaseModel):
         super().__init__(preprocessor=None, postprocessor=None, runtime=runtime, model_metadata=model_metadata)
 
         # Transform parameters created during preprocess -> used to map coords back to original
-        self._transform: Optional[dict] = None
+        self._transform: Optional[TransformParams] = None
 
         # Image size used by the DFL math; default to preprocess input_size if present
         self.image_size = int(self.config.input_size[0]) if self.config.input_size is not None else 0
@@ -102,13 +103,14 @@ class YOLOv8OBBModel(BaseModel):
             data = np.expand_dims(data, axis=0)
 
         # Save transform params for postprocess mapping
-        self._transform = {
-            "scale": float(r),
-            "pad_x": float(left),
-            "pad_y": float(top),
-            "orig_w": float(orig_w),
-            "orig_h": float(orig_h),
-        }
+        self._transform = TransformParams(
+            original_size=(float(orig_w), float(orig_h)),
+            original_roi=(0.0, 0.0, float(orig_w), float(orig_h)),
+            preprocessed_roi_scale=float(r),
+            preprocessed_roi_padding=(float(left), float(top), 0.0, 0.0),
+            sw_preprocess=True,
+            processed=True,
+        )
 
         return data
 
@@ -118,18 +120,7 @@ class YOLOv8OBBModel(BaseModel):
     def _map_points_to_original(self, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         if self._transform is None:
             return x, y
-        r = self._transform["scale"]
-        left = self._transform["pad_x"]
-        top = self._transform["pad_y"]
-
-        x_unpad = x - left
-        y_unpad = y - top
-        x_orig = x_unpad / r
-        y_orig = y_unpad / r
-
-        x_orig = np.clip(x_orig, 0.0, max(0.0, self._transform["orig_w"] - 1.0))
-        y_orig = np.clip(y_orig, 0.0, max(0.0, self._transform["orig_h"] - 1.0))
-        return x_orig, y_orig
+        return map_coordinates_to_original(x, y, self._transform)
 
     def _postprocess_dfl_predictions_obb(self, prediction_tensors: list[Any], dfl_tensors: list[Any], angles_tensors: list[Any]):
         # Similar to parent but also process angle tensors and include them in the final buffer
@@ -392,7 +383,7 @@ class YOLOv8OBBModel(BaseModel):
             scores = probabilities[keep_idx].astype(np.float32)
 
             cx_orig, cy_orig = self._map_points_to_original(centers_x, centers_y)
-            r = self._transform["scale"] if self._transform is not None else 1.0
+            r = self._transform.preprocessed_roi_scale if self._transform is not None else 1.0
             widths_orig = widths / r
             heights_orig = heights / r
 
@@ -481,7 +472,7 @@ class YOLOv8OBBModel(BaseModel):
 
         # map centers and sizes back to original image space
         cx_orig, cy_orig = self._map_points_to_original(centers_x, centers_y)
-        r = self._transform["scale"] if self._transform is not None else 1.0
+        r = self._transform.preprocessed_roi_scale if self._transform is not None else 1.0
         widths_orig = widths / r
         heights_orig = heights / r
 

@@ -100,33 +100,13 @@ def _run_model(name: str, model_path: str, image_path: str) -> None:
     try:
         options = {"is_rgb": True, "display_scores": False, "label_map": getattr(model, "label_map", None)}
         draw_img = img.copy()
-        # If the model produced keypoints in model input pixel space, resize
-        # the input image to the model input size before drawing so coordinates align.
+        # Postprocess should map results back to original image space.
+        # Keep visualization on original image coordinates.
         if isinstance(result, Keypoints):
-            target_size = None
-            # Prefer model-specific config.input_size when available
-            if hasattr(model, "config") and getattr(model.config, "input_size", None) is not None:
-                target_size = model.config.input_size
-            else:
-                try:
-                    si = model.get_shape_info().input_shape
-                    if si and len(si) >= 2:
-                        # heuristics: take last two dims as (H, W)
-                        target_size = (int(si[-2]), int(si[-1]))
-                except Exception:
-                    target_size = None
-            if target_size is not None:
-                try:
-                    # Log the target visualization size for debugging purposes
-                    log_tensor_debug("visual_target_size", np.asarray(target_size, dtype=np.int32), model=name, task="visualization")
-                except Exception:
-                    pass
-                th, tw = int(target_size[0]), int(target_size[1])
-                try:
-                    draw_img = cv2.resize(img.copy(), (tw, th), interpolation=cv2.INTER_LINEAR)
-                except Exception:
-                    # fallback to original image if resize fails
-                    draw_img = img.copy()
+            try:
+                log_tensor_debug("visual_target_size", np.asarray(img.shape[:2], dtype=np.int32), model=name, task="visualization")
+            except Exception:
+                pass
 
         vis = draw_result(draw_img, name, result, options=options)
         base, ext = os.path.splitext(os.path.basename(image_path))

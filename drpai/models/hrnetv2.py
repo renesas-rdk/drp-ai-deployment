@@ -9,6 +9,7 @@ import cv2
 from ..drp_model import BaseModel
 from ..types import Keypoints
 from ..debug import log_tensor_debug
+from ..utils import TransformParams, map_coordinates_to_original
 
 
 @dataclass
@@ -38,11 +39,21 @@ class HRNetV2Model(BaseModel):
     ) -> None:
         self.config = config or HRNetV2PreprocessConfig()
         self.post_config = post_config or HRNetV2PostprocessConfig()
+        self._transform: Optional[TransformParams] = None
         super().__init__(preprocessor=None, postprocessor=None, runtime=runtime, model_metadata=model_metadata)
 
     def preprocess(self, input_data: Any) -> np.ndarray:
         if not isinstance(input_data, np.ndarray):
             raise TypeError("input_data must be a numpy.ndarray")
+        src_h, src_w = self._infer_hw(input_data)
+        self._transform = TransformParams(
+            original_size=(float(src_w), float(src_h)),
+            original_roi=(0.0, 0.0, float(src_w), float(src_h)),
+            preprocessed_roi_scale=1.0,
+            preprocessed_roi_padding=(0.0, 0.0, 0.0, 0.0),
+            sw_preprocess=True,
+            processed=True,
+        )
 
         data = self._resize_if_needed(input_data)
         self._validate_size(data)
@@ -61,6 +72,11 @@ class HRNetV2Model(BaseModel):
 
     def postprocess(self, model_output: Any) -> Keypoints:
         keypoints, scores = self._extract_keypoints(model_output)
+        if self._transform is not None and keypoints.size:
+            x_m, y_m = map_coordinates_to_original(keypoints[..., 0], keypoints[..., 1], self._transform)
+            keypoints = keypoints.copy()
+            keypoints[..., 0] = x_m
+            keypoints[..., 1] = y_m
         if scores is not None and scores.size:
             mask = scores >= self.post_config.score_threshold
             if scores.ndim == 2:
@@ -103,13 +119,38 @@ class HRNetV2Model(BaseModel):
         if (src_h, src_w) == (target_h, target_w):
             return data
 
-        # Expect demo input as HWC (or HW). For unsupported layouts, keep original
-        # and let _validate_size raise a clear error.
         if data.ndim == 2:
-            return cv2.resize(data, (int(target_w), int(target_h)), interpolation=cv2.INTER_LINEAR)
-        if data.ndim == 3 and data.shape[-1] in (1, 3):
-            return cv2.resize(data, (int(target_w), int(target_h)), interpolation=cv2.INTER_LINEAR)
-        return data
+            src = data
+        elif data.ndim == 3 and data.shape[-1] in (1, 3):
+            src = data
+        else:
+            return data
+
+        r = min(float(target_w) / float(src_w), float(target_h) / float(src_h))
+        new_w = int(round(src_w * r))
+        new_h = int(round(src_h * r))
+        pad_w = int(target_w - new_w)
+        pad_h = int(target_h - new_h)
+        left = pad_w // 2
+        top = pad_h // 2
+
+        resized = cv2.resize(src, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+        if src.ndim == 3:
+            result = np.full((target_h, target_w, src.shape[2]), 114, dtype=src.dtype)
+            result[top : top + new_h, left : left + new_w, :] = resized
+        else:
+            result = np.full((target_h, target_w), 114, dtype=src.dtype)
+            result[top : top + new_h, left : left + new_w] = resized
+
+        self._transform = TransformParams(
+            original_size=(float(src_w), float(src_h)),
+            original_roi=(0.0, 0.0, float(src_w), float(src_h)),
+            preprocessed_roi_scale=float(r),
+            preprocessed_roi_padding=(float(left), float(top), 0.0, 0.0),
+            sw_preprocess=True,
+            processed=True,
+        )
+        return result
 
     def _validate_size(self, data: np.ndarray) -> None:
         if self.config.input_size is None:

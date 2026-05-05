@@ -10,6 +10,7 @@ from ..debug import log_tensor_debug
 
 from ..drp_model import BaseModel
 from ..types import Keypoints
+from ..utils import TransformParams, map_coordinates_to_original
 
 
 @dataclass
@@ -43,19 +44,47 @@ class MediaPipeHandLandmarkModel(BaseModel):
         self.config = config or MediaPipePreprocessConfig()
         self.post_config = post_config or MediaPipePostprocessConfig()
         self.num_keypoints = 21
+        self._transform: Optional[TransformParams] = None
         super().__init__(preprocessor=None, postprocessor=None, runtime=runtime, model_metadata=model_metadata)
 
     def preprocess(self, input_data: Any) -> np.ndarray:
         if not isinstance(input_data, np.ndarray):
             raise TypeError("input_data must be a numpy.ndarray")
 
-        # Resize to configured input size when possible to avoid callers
-        # having to pre-resize images. If OpenCV is not available, fall
-        # back to validating the input size.
+        src_h, src_w = self._infer_hw(input_data)
+        self._transform = TransformParams(
+            original_size=(float(src_w), float(src_h)),
+            original_roi=(0.0, 0.0, float(src_w), float(src_h)),
+            preprocessed_roi_scale=1.0,
+            preprocessed_roi_padding=(0.0, 0.0, 0.0, 0.0),
+            sw_preprocess=True,
+            processed=True,
+        )
+
         if self.config.input_size is not None and cv2 is not None:
             target_h, target_w = self.config.input_size
             try:
-                resized = cv2.resize(input_data, (int(target_w), int(target_h)), interpolation=cv2.INTER_LINEAR)
+                r = min(float(target_w) / float(src_w), float(target_h) / float(src_h))
+                new_w = int(round(src_w * r))
+                new_h = int(round(src_h * r))
+                left = (int(target_w) - new_w) // 2
+                top = (int(target_h) - new_h) // 2
+                resized = cv2.resize(input_data, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+                if input_data.ndim == 3:
+                    canvas = np.full((int(target_h), int(target_w), input_data.shape[2]), 114, dtype=resized.dtype)
+                    canvas[top : top + new_h, left : left + new_w, :] = resized
+                else:
+                    canvas = np.full((int(target_h), int(target_w)), 114, dtype=resized.dtype)
+                    canvas[top : top + new_h, left : left + new_w] = resized
+                resized = canvas
+                self._transform = TransformParams(
+                    original_size=(float(src_w), float(src_h)),
+                    original_roi=(0.0, 0.0, float(src_w), float(src_h)),
+                    preprocessed_roi_scale=float(r),
+                    preprocessed_roi_padding=(float(left), float(top), 0.0, 0.0),
+                    sw_preprocess=True,
+                    processed=True,
+                )
             except Exception:
                 # If resize fails, fall back to validating original input
                 self._validate_size(input_data)
@@ -122,6 +151,15 @@ class MediaPipeHandLandmarkModel(BaseModel):
             else:
                 px = x
                 py = y
+
+            if self._transform is not None:
+                x_o, y_o = map_coordinates_to_original(
+                    np.asarray([px], dtype=np.float32),
+                    np.asarray([py], dtype=np.float32),
+                    self._transform,
+                )
+                px = float(x_o[0])
+                py = float(y_o[0])
 
             kp_array[0, i, 0] = px
             kp_array[0, i, 1] = py

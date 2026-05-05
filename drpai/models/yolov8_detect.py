@@ -5,10 +5,12 @@ from typing import Any, Optional, Tuple
 
 import numpy as np
 import cv2
+import os
 
 from ..drp_model import BaseModel
 from ..types import Detections
 from ..debug import log_tensor_debug
+from ..utils import TransformParams, map_coordinates_to_original
 
 
 @dataclass
@@ -17,21 +19,28 @@ class YOLOv8PreprocessConfig:
     to_rgb: bool = False
     to_chw: bool = True
     add_batch_dim: bool = True
-    scale: float = 1.0 / 255.0
+    scale: float = 1.0
     pad_value: float = 114.0
 
 
 @dataclass
 class YOLOv8PostprocessConfig:
-    score_threshold: float = 0.25
+    score_threshold: float = 0.5
     nms_iou_threshold: float = 0.45
     # Softmax fallback controls: enable only when helpful; cap candidates
-    softmax_fallback_enabled: bool = True
+    softmax_fallback_enabled: bool = False
     softmax_fallback_topk: int = 300
     # If None, fallback uses max(self.score_threshold*0.5, 0.05)
     softmax_fallback_score_threshold: Optional[float] = None
     # Per-class pre-NMS top-k
-    pre_nms_topk: Optional[int] = 1
+    pre_nms_topk: Optional[int] = None
+    # Global top-k cap after NMS to keep output practical.
+    max_detections: Optional[int] = 100
+    # If no candidates after thresholding, optionally keep top-k sigmoid
+    # candidates (only for non-log-softmax outputs) to avoid empty results on
+    # low-logit deployments.
+    sigmoid_empty_fallback_topk: Optional[int] = None
+    sigmoid_empty_fallback_min_score: float = 0.02
 
 
 REG_MAX = 16
@@ -57,8 +66,26 @@ class YOLOv8Model(BaseModel):
         self.post_config = post_config or YOLOv8PostprocessConfig()
         super().__init__(preprocessor=None, postprocessor=None, runtime=runtime, model_metadata=model_metadata)
 
+        # Optional runtime overrides for quick preprocessing diagnostics.
+        # Examples:
+        #   DRPAI_YOLOV8_SCALE=1
+        #   DRPAI_YOLOV8_TO_RGB=1
+        env_scale = os.environ.get("DRPAI_YOLOV8_SCALE")
+        if env_scale is not None:
+            try:
+                self.config.scale = float(env_scale)
+            except Exception:
+                pass
+        env_to_rgb = os.environ.get("DRPAI_YOLOV8_TO_RGB")
+        if env_to_rgb is not None:
+            v = str(env_to_rgb).strip().lower()
+            if v in ("1", "true", "yes", "on"):
+                self.config.to_rgb = True
+            elif v in ("0", "false", "no", "off"):
+                self.config.to_rgb = False
+
         # Transform parameters created during preprocess -> used to map coords back to original
-        self._transform: Optional[dict] = None
+        self._transform: Optional[TransformParams] = None
 
         # Image size used by the DFL math; default to preprocess input_size if present
         self.image_size = int(self.config.input_size[0]) if self.config.input_size is not None else 0
@@ -116,13 +143,14 @@ class YOLOv8Model(BaseModel):
             data = np.expand_dims(data, axis=0)
 
         # Save transform params for postprocess mapping
-        self._transform = {
-            "scale": float(r),
-            "pad_x": float(left),
-            "pad_y": float(top),
-            "orig_w": float(orig_w),
-            "orig_h": float(orig_h),
-        }
+        self._transform = TransformParams(
+            original_size=(float(orig_w), float(orig_h)),
+            original_roi=(0.0, 0.0, float(orig_w), float(orig_h)),
+            preprocessed_roi_scale=float(r),
+            preprocessed_roi_padding=(float(left), float(top), 0.0, 0.0),
+            sw_preprocess=True,
+            processed=True,
+        )
 
         return data
 
@@ -132,18 +160,7 @@ class YOLOv8Model(BaseModel):
     def _map_points_to_original(self, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         if self._transform is None:
             return x, y
-        r = self._transform["scale"]
-        left = self._transform["pad_x"]
-        top = self._transform["pad_y"]
-
-        x_unpad = x - left
-        y_unpad = y - top
-        x_orig = x_unpad / r
-        y_orig = y_unpad / r
-
-        x_orig = np.clip(x_orig, 0.0, max(0.0, self._transform["orig_w"] - 1.0))
-        y_orig = np.clip(y_orig, 0.0, max(0.0, self._transform["orig_h"] - 1.0))
-        return x_orig, y_orig
+        return map_coordinates_to_original(x, y, self._transform)
 
     @staticmethod
     def _nms_xyxy(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> list[int]:
@@ -299,26 +316,53 @@ class YOLOv8Model(BaseModel):
         return Detections(boxes=out_boxes, scores=scores, labels=labels)
 
     def postprocess(self, model_output: Any) -> Detections:
-        # Expect alternating prediction/DFL tensors; fall back to forgiving handler
+        # Parse multi-output tensors (prediction + DFL). Older exports may return
+        # strict alternating order, while others return grouped outputs.
         if not isinstance(model_output, (list, tuple)):
             return self._fallback_postprocess(model_output)
 
-        prediction_tensors = []
-        dfl_tensors = []
-        for i, t in enumerate(model_output):
+        parsed_outputs: list[np.ndarray] = []
+        for t in model_output:
             arr = np.asarray(t)
-            try:
+            parsed_outputs.append(arr)
+
+        prediction_tensors: list[np.ndarray] = []
+        dfl_tensors: list[np.ndarray] = []
+
+        # Preferred path: classify by channel count (DFL channels are typically
+        # 4 * REG_MAX == 64 for YOLOv8 detect).
+        for arr in parsed_outputs:
+            ch = None
+            if arr.ndim == 4 and arr.shape[0] == 1:
+                ch = int(arr.shape[1])
+            elif arr.ndim == 3:
+                ch = int(arr.shape[0])
+
+            if ch == 4 * REG_MAX:
+                dfl_tensors.append(arr)
+            elif ch is not None and ch > 0:
+                prediction_tensors.append(arr)
+
+        # Backward compatibility: if channel-based parsing fails, use legacy
+        # alternating split.
+        if len(prediction_tensors) == 0 or len(dfl_tensors) == 0:
+            prediction_tensors = []
+            dfl_tensors = []
+            for i, arr in enumerate(parsed_outputs):
                 if i % 2 == 0:
-                    log_tensor_debug("prediction_tensor", arr, model="yolov8", task="prediction", max_elements=12)
                     prediction_tensors.append(arr)
+                else:
+                    dfl_tensors.append(arr)
+
+        pred_ids = {id(x) for x in prediction_tensors}
+        for i, arr in enumerate(parsed_outputs):
+            try:
+                if id(arr) in pred_ids:
+                    log_tensor_debug("prediction_tensor", arr, model="yolov8", task="prediction", max_elements=12)
                 else:
                     log_tensor_debug("dfl_tensor", arr, model="yolov8", task="dfl", max_elements=12)
-                    dfl_tensors.append(arr)
             except Exception:
-                if i % 2 == 0:
-                    prediction_tensors.append(arr)
-                else:
-                    dfl_tensors.append(arr)
+                pass
 
         if len(prediction_tensors) == 0 or len(dfl_tensors) == 0:
             return self._fallback_postprocess(model_output)
@@ -356,6 +400,28 @@ class YOLOv8Model(BaseModel):
         except Exception:
             pass
 
+        # Heuristic: if scores already look like probabilities in [0, 1], do
+        # not apply sigmoid again.
+        scores_are_probabilities = False
+        try:
+            cs_min = float(np.min(class_scores))
+            cs_max = float(np.max(class_scores))
+            if cs_min >= -1e-4 and cs_max <= 1.0 + 1e-4:
+                scores_are_probabilities = True
+        except Exception:
+            scores_are_probabilities = False
+
+        try:
+            log_tensor_debug(
+                "scores_are_probabilities",
+                np.array([1.0 if scores_are_probabilities else 0.0], dtype=np.float32),
+                model="yolov8",
+                task="detection",
+                max_elements=1,
+            )
+        except Exception:
+            pass
+
         # Determine predicted class per grid and compute detection probabilities
         pred_class = np.argmax(class_scores, axis=1)
         max_pred = class_scores[np.arange(num_grid_points), pred_class]
@@ -368,7 +434,10 @@ class YOLOv8Model(BaseModel):
                 probabilities = np.exp(max_pred.astype(np.float64)).astype(np.float32)
             mask = probabilities > self.post_config.score_threshold
         else:
-            if self._dfl_mode() == 0:
+            if scores_are_probabilities:
+                probabilities = max_pred.astype(np.float32, copy=False)
+                mask = probabilities > self.post_config.score_threshold
+            elif self._dfl_mode() == 0:
                 probabilities = max_pred
                 mask = probabilities > self.post_config.score_threshold
             elif self._dfl_mode() == 1:
@@ -387,10 +456,44 @@ class YOLOv8Model(BaseModel):
 
         keep_idx = np.where(mask)[0]
 
+        # For common YOLOv8 logit outputs, some deployments produce globally
+        # low logits. If thresholding yields nothing, keep a bounded top-k by
+        # sigmoid probability rather than using softmax over classes.
+        if keep_idx.size == 0 and not pred_is_log_softmax:
+            try:
+                topk = getattr(self.post_config, "sigmoid_empty_fallback_topk", None)
+                if topk is not None:
+                    k = int(topk)
+                    if k > 0 and probabilities.size > 0:
+                        min_score = float(getattr(self.post_config, "sigmoid_empty_fallback_min_score", 0.02))
+                        order_all = np.argsort(probabilities)[::-1]
+                        chosen = order_all[:k]
+                        chosen_scores = probabilities[chosen]
+                        chosen = chosen[chosen_scores >= min_score]
+                        if chosen.size > 0:
+                            # Guard against synthetic constant-confidence output:
+                            # if all selected scores are nearly identical, do not
+                            # force detections from fallback.
+                            if float(np.std(chosen_scores)) < 1e-6:
+                                chosen = np.zeros((0,), dtype=np.int64)
+                        if chosen.size > 0:
+                            keep_idx = chosen.astype(np.int64, copy=False)
+                            mask = np.zeros_like(mask, dtype=bool)
+                            mask[keep_idx] = True
+            except Exception:
+                pass
+
         # If no candidates survived thresholding, perform a guarded softmax-per-row
         # fallback. The fallback is capped and tunable via the post_config to
         # avoid producing thousands of noisy candidates on some exports.
-        if keep_idx.size == 0 and getattr(self.post_config, "softmax_fallback_enabled", True):
+        # Only use softmax fallback when explicitly enabled and the tensor is
+        # detected as log-softmax output. For standard YOLOv8 logits, forcing
+        # softmax creates overconfident, repetitive labels.
+        if (
+            keep_idx.size == 0
+            and pred_is_log_softmax
+            and getattr(self.post_config, "softmax_fallback_enabled", False)
+        ):
             try:
                 # compute per-row softmax probability for the predicted class
                 rows = class_scores.astype(np.float64, copy=False)
@@ -473,7 +576,7 @@ class YOLOv8Model(BaseModel):
         heights = preds[keep_idx, 3]
 
         cx_orig, cy_orig = self._map_points_to_original(centers_x, centers_y)
-        r = self._transform["scale"] if self._transform is not None else 1.0
+        r = self._transform.preprocessed_roi_scale if self._transform is not None else 1.0
         widths_orig = widths / r
         heights_orig = heights / r
 
@@ -522,10 +625,22 @@ class YOLOv8Model(BaseModel):
         scores_final = scores_sub[final_keep]
         labels_final = pred_class_sub[final_keep]
 
+        # Apply optional global post-NMS top-k cap.
+        max_det = getattr(self.post_config, "max_detections", None)
+        if max_det is not None and scores_final.shape[0] > int(max_det):
+            try:
+                k = int(max_det)
+                ordk = np.argsort(scores_final)[::-1][:k]
+                boxes_final = boxes_final[ordk]
+                scores_final = scores_final[ordk]
+                labels_final = labels_final[ordk]
+            except Exception:
+                pass
+
         # Clip final boxes to original image bounds and remove degenerate boxes
         if boxes_final.shape[0] > 0 and self._transform is not None:
-            ow = float(self._transform.get("orig_w", 0.0))
-            oh = float(self._transform.get("orig_h", 0.0))
+            ow = float(self._transform.original_size[0])
+            oh = float(self._transform.original_size[1])
             boxes_final[:, 0] = np.clip(boxes_final[:, 0], 0.0, max(0.0, ow - 1.0))
             boxes_final[:, 1] = np.clip(boxes_final[:, 1], 0.0, max(0.0, oh - 1.0))
             boxes_final[:, 2] = np.clip(boxes_final[:, 2], 0.0, max(0.0, ow - 1.0))
