@@ -374,201 +374,35 @@ class YOLOv8Model(BaseModel):
         num_classes = int(sigmoid_all_out.shape[0])
 
         class_scores = preds[:, 4 : 4 + num_classes]
-
-        # Heuristic: detect if `class_scores` contains log-softmax (log-prob)
-        # outputs. If so, convert using exp() when computing probabilities
-        # rather than using sigmoid/logit math. This handles models that
-        # emit log-probabilities instead of logits.
-        pred_is_log_softmax = False
-        try:
-            if num_grid_points > 0 and num_classes > 0:
-                # sample up to 256 rows across grid points for efficiency
-                sample_n = min(256, num_grid_points)
-                idx = np.linspace(0, num_grid_points - 1, num=sample_n, dtype=int)
-                rows = class_scores[idx].astype(np.float64, copy=False)
-                # compute log-sum-exp per row in a stable way
-                row_max = np.max(rows, axis=1, keepdims=True)
-                lse = (row_max.ravel() + np.log(np.sum(np.exp(rows - row_max), axis=1) + 1e-12))
-                # for log-softmax outputs, lse should be close to 0 (log(1))
-                if float(np.median(np.abs(lse))) < 0.1:
-                    pred_is_log_softmax = True
-        except Exception:
-            pred_is_log_softmax = False
-
-        try:
-            log_tensor_debug("pred_is_log_softmax", np.array([1.0 if pred_is_log_softmax else 0.0], dtype=np.float32), model="yolov8", task="detection", max_elements=1)
-        except Exception:
-            pass
-
-        # Heuristic: if scores already look like probabilities in [0, 1], do
-        # not apply sigmoid again.
-        scores_are_probabilities = False
-        try:
-            cs_min = float(np.min(class_scores))
-            cs_max = float(np.max(class_scores))
-            if cs_min >= -1e-4 and cs_max <= 1.0 + 1e-4:
-                scores_are_probabilities = True
-        except Exception:
-            scores_are_probabilities = False
-
-        try:
-            log_tensor_debug(
-                "scores_are_probabilities",
-                np.array([1.0 if scores_are_probabilities else 0.0], dtype=np.float32),
-                model="yolov8",
-                task="detection",
-                max_elements=1,
-            )
-        except Exception:
-            pass
-
-        # Determine predicted class per grid and compute detection probabilities
         pred_class = np.argmax(class_scores, axis=1)
         max_pred = class_scores[np.arange(num_grid_points), pred_class]
 
-        if pred_is_log_softmax:
-            # class_scores are log-probabilities -> use exp to get probability
-            try:
-                probabilities = np.exp(max_pred.astype(np.float32, copy=False))
-            except Exception:
-                probabilities = np.exp(max_pred.astype(np.float64)).astype(np.float32)
-            mask = probabilities > self.post_config.score_threshold
-        else:
-            if scores_are_probabilities:
-                probabilities = max_pred.astype(np.float32, copy=False)
-                mask = probabilities > self.post_config.score_threshold
-            elif self._dfl_mode() == 0:
-                probabilities = max_pred
-                mask = probabilities > self.post_config.score_threshold
-            elif self._dfl_mode() == 1:
-                probabilities = 1.0 / (1.0 + np.exp(-max_pred))
-                mask = probabilities > self.post_config.score_threshold
+        # parity thresholding behavior by DFL sigmoid mode.
+        if self._dfl_mode() >= 2:
+            th = float(self.post_config.score_threshold)
+            if th <= 0.0:
+                th_prob = -np.finfo(np.float32).max
+            elif th >= 1.0:
+                th_prob = np.finfo(np.float32).max
             else:
-                th = self.post_config.score_threshold
-                if th <= 0:
-                    th_logit = -np.finfo(np.float32).max
-                elif th >= 1:
-                    th_logit = np.finfo(np.float32).max
-                else:
-                    th_logit = np.log(th / (1.0 - th))
-                mask = max_pred > th_logit
-                probabilities = 1.0 / (1.0 + np.exp(-max_pred))
+                th_prob = np.log(th / (1.0 - th))
+        else:
+            th_prob = float(self.post_config.score_threshold)
 
-        keep_idx = np.where(mask)[0]
+        probabilities = max_pred.astype(np.float32, copy=False)
+        if self._dfl_mode() == 1:
+            probabilities = 1.0 / (1.0 + np.exp(-probabilities))
 
-        # For common YOLOv8 logit outputs, some deployments produce globally
-        # low logits. If thresholding yields nothing, keep a bounded top-k by
-        # sigmoid probability rather than using softmax over classes.
-        if keep_idx.size == 0 and not pred_is_log_softmax:
-            try:
-                topk = getattr(self.post_config, "sigmoid_empty_fallback_topk", None)
-                if topk is not None:
-                    k = int(topk)
-                    if k > 0 and probabilities.size > 0:
-                        min_score = float(getattr(self.post_config, "sigmoid_empty_fallback_min_score", 0.02))
-                        order_all = np.argsort(probabilities)[::-1]
-                        chosen = order_all[:k]
-                        chosen_scores = probabilities[chosen]
-                        chosen = chosen[chosen_scores >= min_score]
-                        if chosen.size > 0:
-                            # Guard against synthetic constant-confidence output:
-                            # if all selected scores are nearly identical, do not
-                            # force detections from fallback.
-                            if float(np.std(chosen_scores)) < 1e-6:
-                                chosen = np.zeros((0,), dtype=np.int64)
-                        if chosen.size > 0:
-                            keep_idx = chosen.astype(np.int64, copy=False)
-                            mask = np.zeros_like(mask, dtype=bool)
-                            mask[keep_idx] = True
-            except Exception:
-                pass
+        keep_idx = np.where(probabilities > th_prob)[0]
+        if keep_idx.size == 0:
+            return Detections(
+                boxes=np.zeros((0, 4), dtype=np.float32),
+                scores=np.zeros((0,), dtype=np.float32),
+                labels=np.zeros((0,), dtype=np.int64),
+            )
 
-        # If no candidates survived thresholding, perform a guarded softmax-per-row
-        # fallback. The fallback is capped and tunable via the post_config to
-        # avoid producing thousands of noisy candidates on some exports.
-        # Only use softmax fallback when explicitly enabled and the tensor is
-        # detected as log-softmax output. For standard YOLOv8 logits, forcing
-        # softmax creates overconfident, repetitive labels.
-        if (
-            keep_idx.size == 0
-            and pred_is_log_softmax
-            and getattr(self.post_config, "softmax_fallback_enabled", False)
-        ):
-            try:
-                # compute per-row softmax probability for the predicted class
-                rows = class_scores.astype(np.float64, copy=False)
-                row_max = np.max(rows, axis=1, keepdims=True)
-                exps = np.exp(rows - row_max)
-                sum_exps = np.sum(exps, axis=1) + 1e-12
-                probs_softmax = (exps[np.arange(rows.shape[0]), pred_class] / sum_exps).astype(np.float32)
-
-                # determine fallback threshold (configurable)
-                fb_th = getattr(self.post_config, "softmax_fallback_score_threshold", None)
-                if fb_th is None:
-                    fb_th = max(self.post_config.score_threshold * 0.5, 0.05)
-
-                mask2 = probs_softmax > float(fb_th)
-                try:
-                    log_tensor_debug("softmax_fallback_mask_sum", np.array([float(np.sum(mask2))], dtype=np.float32), model="yolov8", task="detection", max_elements=1)
-                except Exception:
-                    pass
-
-                # enforce a top-k cap to limit explosion of candidates
-                topk = int(getattr(self.post_config, "softmax_fallback_topk", 300))
-                if not np.any(mask2):
-                    order_all = np.argsort(probs_softmax)[::-1]
-                    chosen = order_all[:topk]
-                    mask2 = np.zeros_like(mask2, dtype=bool)
-                    mask2[chosen] = True
-                else:
-                    idxs = np.where(mask2)[0]
-                    if idxs.size > topk:
-                        order = np.argsort(probs_softmax[idxs])[::-1]
-                        keep_selected = idxs[order[:topk]]
-                        mask_new = np.zeros_like(mask2, dtype=bool)
-                        mask_new[keep_selected] = True
-                        mask2 = mask_new
-
-                if np.any(mask2):
-                    probabilities = probs_softmax
-                    mask = mask2
-                    keep_idx = np.where(mask)[0]
-                    try:
-                        log_tensor_debug("softmax_fallback_used", np.array([1.0], dtype=np.float32), model="yolov8", task="detection", max_elements=1)
-                    except Exception:
-                        pass
-                else:
-                    try:
-                        log_tensor_debug("softmax_fallback_used", np.array([0.0], dtype=np.float32), model="yolov8", task="detection", max_elements=1)
-                    except Exception:
-                        pass
-            except Exception:
-                # fallback failed silently; keep original empty result
-                pass
-
-        # Apply optional per-class pre-NMS top-k filtering to limit candidates
-        pre_nms_topk = getattr(self.post_config, "pre_nms_topk", None)
-        if pre_nms_topk is not None and keep_idx.size > 0:
-            try:
-                k = int(pre_nms_topk)
-                if k > 0:
-                    pred_classes_keep = pred_class[keep_idx]
-                    probs_keep = probabilities[keep_idx]
-                    chosen_local: list[int] = []
-                    for cls in np.unique(pred_classes_keep):
-                        cls_idxs = np.where(pred_classes_keep == cls)[0]
-                        if cls_idxs.size > k:
-                            cls_probs = probs_keep[cls_idxs]
-                            order = np.argsort(cls_probs)[::-1][:k]
-                            sel = cls_idxs[order]
-                            chosen_local.extend(sel.tolist())
-                        else:
-                            chosen_local.extend(cls_idxs.tolist())
-                    if len(chosen_local) < keep_idx.size:
-                        keep_idx = keep_idx[np.array(chosen_local, dtype=np.int64)]
-            except Exception:
-                # If pre-NMS filtering fails, continue with original keep_idx
-                pass
+        if self._dfl_mode() >= 2:
+            probabilities = 1.0 / (1.0 + np.exp(-max_pred.astype(np.float32, copy=False)))
 
         centers_x = preds[keep_idx, 0]
         centers_y = preds[keep_idx, 1]
@@ -624,18 +458,6 @@ class YOLOv8Model(BaseModel):
         boxes_final = boxes_xyxy[final_keep]
         scores_final = scores_sub[final_keep]
         labels_final = pred_class_sub[final_keep]
-
-        # Apply optional global post-NMS top-k cap.
-        max_det = getattr(self.post_config, "max_detections", None)
-        if max_det is not None and scores_final.shape[0] > int(max_det):
-            try:
-                k = int(max_det)
-                ordk = np.argsort(scores_final)[::-1][:k]
-                boxes_final = boxes_final[ordk]
-                scores_final = scores_final[ordk]
-                labels_final = labels_final[ordk]
-            except Exception:
-                pass
 
         # Clip final boxes to original image bounds and remove degenerate boxes
         if boxes_final.shape[0] > 0 and self._transform is not None:

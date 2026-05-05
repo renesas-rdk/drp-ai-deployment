@@ -290,18 +290,16 @@ class YOLOXModel(BaseModel):
 
                 for hh in range(height):
                     for ww in range(width):
-                        # Apply sigmoid to objectness logit
-                        obj_raw = float(view[4, hh, ww])
-                        obj_conf = 1.0 / (1.0 + float(np.exp(-obj_raw)))
+                        # parity: use raw objectness score (no sigmoid here)
+                        obj_conf = float(view[4, hh, ww])
                         if obj_conf < float(self.post_config.score_threshold):
                             continue
 
-                        # find best class (apply sigmoid to class logits)
+                        # parity: use raw class scores (no sigmoid here)
                         if channels > 5:
-                            class_logits = view[5:5 + (channels - 5), hh, ww].astype(np.float32)
-                            class_probs = 1.0 / (1.0 + np.exp(-class_logits))
-                            max_class_id = int(np.argmax(class_probs))
-                            max_class_conf = float(class_probs[max_class_id])
+                            class_scores = view[5:5 + (channels - 5), hh, ww].astype(np.float32)
+                            max_class_id = int(np.argmax(class_scores))
+                            max_class_conf = float(class_scores[max_class_id])
                         else:
                             max_class_id = 0
                             max_class_conf = 1.0

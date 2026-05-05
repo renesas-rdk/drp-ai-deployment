@@ -9,7 +9,6 @@ import cv2
 from ..drp_model import BaseModel
 from ..types import Keypoints
 from ..debug import log_tensor_debug
-from ..utils import TransformParams, map_coordinates_to_original
 
 
 @dataclass
@@ -39,21 +38,14 @@ class HRNetV2Model(BaseModel):
     ) -> None:
         self.config = config or HRNetV2PreprocessConfig()
         self.post_config = post_config or HRNetV2PostprocessConfig()
-        self._transform: Optional[TransformParams] = None
+        self._orig_size: Optional[Tuple[int, int]] = None  # (h, w)
         super().__init__(preprocessor=None, postprocessor=None, runtime=runtime, model_metadata=model_metadata)
 
     def preprocess(self, input_data: Any) -> np.ndarray:
         if not isinstance(input_data, np.ndarray):
             raise TypeError("input_data must be a numpy.ndarray")
         src_h, src_w = self._infer_hw(input_data)
-        self._transform = TransformParams(
-            original_size=(float(src_w), float(src_h)),
-            original_roi=(0.0, 0.0, float(src_w), float(src_h)),
-            preprocessed_roi_scale=1.0,
-            preprocessed_roi_padding=(0.0, 0.0, 0.0, 0.0),
-            sw_preprocess=True,
-            processed=True,
-        )
+        self._orig_size = (int(src_h), int(src_w))
 
         data = self._resize_if_needed(input_data)
         self._validate_size(data)
@@ -72,18 +64,14 @@ class HRNetV2Model(BaseModel):
 
     def postprocess(self, model_output: Any) -> Keypoints:
         keypoints, scores = self._extract_keypoints(model_output)
-        if self._transform is not None and keypoints.size:
-            x_m, y_m = map_coordinates_to_original(keypoints[..., 0], keypoints[..., 1], self._transform)
+        if self._orig_size is not None and self.config.input_size is not None and keypoints.size:
+            in_h, in_w = self.config.input_size
+            orig_h, orig_w = self._orig_size
+            sx = float(orig_w) / float(in_w)
+            sy = float(orig_h) / float(in_h)
             keypoints = keypoints.copy()
-            keypoints[..., 0] = x_m
-            keypoints[..., 1] = y_m
-        if scores is not None and scores.size:
-            mask = scores >= self.post_config.score_threshold
-            if scores.ndim == 2:
-                keypoints = keypoints * mask[..., None]
-            else:
-                keypoints = keypoints[mask]
-                scores = scores[mask]
+            keypoints[..., 0] = np.clip(keypoints[..., 0] * sx, 0.0, max(0.0, float(orig_w - 1)))
+            keypoints[..., 1] = np.clip(keypoints[..., 1] * sy, 0.0, max(0.0, float(orig_h - 1)))
         return Keypoints(keypoints=keypoints, scores=scores)
 
     def _to_chw_if_needed(self, data: np.ndarray) -> np.ndarray:
@@ -119,38 +107,13 @@ class HRNetV2Model(BaseModel):
         if (src_h, src_w) == (target_h, target_w):
             return data
 
+        # Keypoint models use direct resize (no letterbox) so postprocess can
+        # map by simple x/y scale back to original image.
         if data.ndim == 2:
-            src = data
-        elif data.ndim == 3 and data.shape[-1] in (1, 3):
-            src = data
-        else:
-            return data
-
-        r = min(float(target_w) / float(src_w), float(target_h) / float(src_h))
-        new_w = int(round(src_w * r))
-        new_h = int(round(src_h * r))
-        pad_w = int(target_w - new_w)
-        pad_h = int(target_h - new_h)
-        left = pad_w // 2
-        top = pad_h // 2
-
-        resized = cv2.resize(src, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
-        if src.ndim == 3:
-            result = np.full((target_h, target_w, src.shape[2]), 114, dtype=src.dtype)
-            result[top : top + new_h, left : left + new_w, :] = resized
-        else:
-            result = np.full((target_h, target_w), 114, dtype=src.dtype)
-            result[top : top + new_h, left : left + new_w] = resized
-
-        self._transform = TransformParams(
-            original_size=(float(src_w), float(src_h)),
-            original_roi=(0.0, 0.0, float(src_w), float(src_h)),
-            preprocessed_roi_scale=float(r),
-            preprocessed_roi_padding=(float(left), float(top), 0.0, 0.0),
-            sw_preprocess=True,
-            processed=True,
-        )
-        return result
+            return cv2.resize(data, (int(target_w), int(target_h)), interpolation=cv2.INTER_LINEAR)
+        if data.ndim == 3 and data.shape[-1] in (1, 3):
+            return cv2.resize(data, (int(target_w), int(target_h)), interpolation=cv2.INTER_LINEAR)
+        return data
 
     def _validate_size(self, data: np.ndarray) -> None:
         if self.config.input_size is None:
@@ -293,6 +256,16 @@ class HRNetV2Model(BaseModel):
         ys = (idx // W).astype(np.float32)
         coords = np.stack([xs, ys], axis=1).astype(np.float32)
 
+        # parity: add +/-0.25 sub-pixel refinement using local gradients.
+        for k in range(K):
+            x = int(xs[k])
+            y = int(ys[k])
+            if 0 < x < (W - 1) and 0 < y < (H - 1):
+                diff_x = float(hm[k, y, x + 1] - hm[k, y, x - 1])
+                diff_y = float(hm[k, y + 1, x] - hm[k, y - 1, x])
+                coords[k, 0] += 0.25 if diff_x > 0.0 else -0.25
+                coords[k, 1] += 0.25 if diff_y > 0.0 else -0.25
+
         # Map heatmap coordinates to model-input pixel space.
         if self.config.input_size is not None:
             in_h, in_w = self.config.input_size
@@ -316,6 +289,17 @@ class HRNetV2Model(BaseModel):
         xs = (idx % W).astype(np.float32)
         ys = (idx // W).astype(np.float32)
         coords = np.stack([xs, ys], axis=2).astype(np.float32)
+
+        # parity: add +/-0.25 sub-pixel refinement using local gradients.
+        for n in range(N):
+            for k in range(K):
+                x = int(xs[n, k])
+                y = int(ys[n, k])
+                if 0 < x < (W - 1) and 0 < y < (H - 1):
+                    diff_x = float(hm[n, k, y, x + 1] - hm[n, k, y, x - 1])
+                    diff_y = float(hm[n, k, y + 1, x] - hm[n, k, y - 1, x])
+                    coords[n, k, 0] += 0.25 if diff_x > 0.0 else -0.25
+                    coords[n, k, 1] += 0.25 if diff_y > 0.0 else -0.25
 
         # Map heatmap coordinates to model-input pixel space.
         if self.config.input_size is not None:

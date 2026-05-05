@@ -19,7 +19,6 @@ class TransformParams:
 
 
 def map_coordinates_to_original(x: np.ndarray, y: np.ndarray, params: TransformParams) -> tuple[np.ndarray, np.ndarray]:
-    """Python port of BaseModel::map_coordinates_to_original from C++."""
     if not params.processed:
         return x, y
 

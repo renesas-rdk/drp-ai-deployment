@@ -7,7 +7,7 @@ import math
 import numpy as np
 import cv2
 
-from .yolov8_detect import YOLOv8PreprocessConfig, YOLOv8PostprocessConfig, REG_MAX, YOLOv8Model
+from .yolov8_detect import YOLOv8PreprocessConfig, YOLOv8PostprocessConfig, REG_MAX
 from ..drp_model import BaseModel
 from ..types import OBBDetections
 from ..debug import log_tensor_debug
@@ -308,91 +308,15 @@ class YOLOv8OBBModel(BaseModel):
 
             return OBBDetections(centers=centers, sizes=sizes, angles=angles, scores=scores, labels=labels)
 
-        # Split tensors: assume last 3 are angles. If angles are not present
-        # (e.g. model only provides prediction/DFL pairs) fall back to the
-        # standard YOLOv8 DFL postprocessing and return OBBs with zero angle.
+        # Split tensors: parity expects prediction/DFL pairs plus 3 angle tensors.
         if len(model_output) < 9:
-            # Build pred/dfl lists and reuse YOLOv8Model's DFL postprocess helper
-            prediction_tensors = []
-            dfl_tensors = []
-            for i, t in enumerate(model_output):
-                arr = np.asarray(t)
-                try:
-                    if i % 2 == 0:
-                        log_tensor_debug("prediction_tensor", arr, model="yolov8_obb", task="prediction", max_elements=12)
-                        prediction_tensors.append(arr)
-                    else:
-                        log_tensor_debug("dfl_tensor", arr, model="yolov8_obb", task="dfl", max_elements=12)
-                        dfl_tensors.append(arr)
-                except Exception:
-                    if i % 2 == 0:
-                        prediction_tensors.append(arr)
-                    else:
-                        dfl_tensors.append(arr)
-
-            if len(prediction_tensors) == 0 or len(dfl_tensors) == 0:
-                return OBBDetections(centers=np.zeros((0, 2), dtype=np.float32), sizes=np.zeros((0, 2), dtype=np.float32), angles=np.zeros((0,), dtype=np.float32), scores=np.zeros((0,), dtype=np.float32), labels=np.zeros((0,), dtype=np.int64))
-
-            # Use a temporary YOLOv8Model instance to access the DFL helper
-            temp = YOLOv8Model(config=self.config, post_config=self.post_config)
-            temp.image_size = self.image_size
-            temp.dfl_sigmoid_mode = self.dfl_sigmoid_mode
-            dfl_all_out, sigmoid_all_out = temp._postprocess_dfl_predictions(prediction_tensors, dfl_tensors)
-
-            # Build preds: dfl(4) + classes -> (num_grid, num_classes+4)
-            preds = np.vstack([dfl_all_out, sigmoid_all_out]).T
-            num_grid_points = preds.shape[0]
-            num_classes = int(sigmoid_all_out.shape[0])
-
-            class_scores = preds[:, 4 : 4 + num_classes]
-
-            if self._dfl_mode() == 0:
-                class_probs = class_scores
-                pred_class = np.argmax(class_probs, axis=1)
-                max_pred = class_probs[np.arange(num_grid_points), pred_class]
-                probabilities = max_pred
-                mask = probabilities > self.post_config.score_threshold
-            elif self._dfl_mode() == 1:
-                pred_class = np.argmax(class_scores, axis=1)
-                max_pred = class_scores[np.arange(num_grid_points), pred_class]
-                probabilities = 1.0 / (1.0 + np.exp(-max_pred))
-                mask = probabilities > self.post_config.score_threshold
-            else:
-                pred_class = np.argmax(class_scores, axis=1)
-                max_pred = class_scores[np.arange(num_grid_points), pred_class]
-                th = self.post_config.score_threshold
-                if th <= 0:
-                    th_logit = -np.finfo(np.float32).max
-                elif th >= 1:
-                    th_logit = np.finfo(np.float32).max
-                else:
-                    th_logit = np.log(th / (1.0 - th))
-                mask = max_pred > th_logit
-                probabilities = 1.0 / (1.0 + np.exp(-max_pred))
-
-            keep_idx = np.where(mask)[0]
-            if keep_idx.size == 0:
-                return OBBDetections(centers=np.zeros((0, 2), dtype=np.float32), sizes=np.zeros((0, 2), dtype=np.float32), angles=np.zeros((0,), dtype=np.float32), scores=np.zeros((0,), dtype=np.float32), labels=np.zeros((0,), dtype=np.int64))
-
-            centers_x = preds[keep_idx, 0]
-            centers_y = preds[keep_idx, 1]
-            widths = preds[keep_idx, 2]
-            heights = preds[keep_idx, 3]
-
-            labels = pred_class[keep_idx].astype(np.int64)
-            scores = probabilities[keep_idx].astype(np.float32)
-
-            cx_orig, cy_orig = self._map_points_to_original(centers_x, centers_y)
-            r = self._transform.preprocessed_roi_scale if self._transform is not None else 1.0
-            widths_orig = widths / r
-            heights_orig = heights / r
-
-            angles_deg = np.zeros((keep_idx.size,), dtype=np.float32)
-
-            centers = np.stack([cx_orig, cy_orig], axis=1)
-            sizes = np.stack([widths_orig, heights_orig], axis=1)
-
-            return OBBDetections(centers=centers.astype(np.float32), sizes=sizes.astype(np.float32), angles=angles_deg.astype(np.float32), scores=scores.astype(np.float32), labels=labels.astype(np.int64))
+            return OBBDetections(
+                centers=np.zeros((0, 2), dtype=np.float32),
+                sizes=np.zeros((0, 2), dtype=np.float32),
+                angles=np.zeros((0,), dtype=np.float32),
+                scores=np.zeros((0,), dtype=np.float32),
+                labels=np.zeros((0,), dtype=np.int64),
+            )
 
         prediction_tensors = []
         dfl_tensors = []
@@ -503,7 +427,7 @@ class YOLOv8OBBModel(BaseModel):
                         keep_box = False
                         break
                 if keep_box:
-                    kept_local.append(int(np.where(order == oi)[0][0]))
+                    kept_local.append(int(oi))
             # Map local kept indexes to global kept indices
             for loc in kept_local:
                 final_keep.append(int(idxs[int(loc)]))
