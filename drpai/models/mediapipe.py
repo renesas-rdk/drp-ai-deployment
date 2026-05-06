@@ -41,6 +41,9 @@ class MediaPipePreprocessConfig:
     # Helps stabilize small drift while preserving the model's directionality.
     enable_ulnar_finger_regularization: bool = True
     ulnar_regularization_strength: float = 0.30
+    # Additional directional correction to reduce outward drift of ring/pinky.
+    ring_inward_pull: float = 0.12
+    little_inward_pull: float = 0.12
 
 
 @dataclass
@@ -70,6 +73,9 @@ class MediaPipeHandLandmarkModel(BaseModel):
         self.last_handedness: float = 0.5
         super().__init__(preprocessor=None, postprocessor=None, runtime=runtime, model_metadata=model_metadata)
 
+    def _debug_tensor(self, name: str, arr: Any, *, max_elements: int) -> None:
+        log_tensor_debug(name, arr, model="mediapipe", task="keypoints", max_elements=max_elements)
+
     def preprocess(self, input_data: Any) -> np.ndarray:
         if not isinstance(input_data, np.ndarray):
             raise TypeError("input_data must be a numpy.ndarray")
@@ -78,12 +84,12 @@ class MediaPipeHandLandmarkModel(BaseModel):
         self._orig_size = (int(src_h), int(src_w))
         self._orig_image = input_data.copy()
 
-        if self.config.input_size is not None and cv2 is not None:
+        if self.config.input_size is not None:
             target_h, target_w = self.config.input_size
 
             try:
                 resized = cv2.resize(input_data, (int(target_w), int(target_h)), interpolation=cv2.INTER_LINEAR)
-            except Exception:
+            except cv2.error:
                 # If resize fails, fall back to validating original input
                 self._validate_size(input_data)
                 resized = input_data
@@ -123,10 +129,7 @@ class MediaPipeHandLandmarkModel(BaseModel):
         if not tensors:
             return Keypoints(keypoints=np.zeros((0, 0, 2), dtype=np.float32), scores=None)
 
-        try:
-            log_tensor_debug("landmarks_tensor", tensors[0], model="mediapipe", task="keypoints", max_elements=24)
-        except Exception:
-            pass
+        self._debug_tensor("landmarks_tensor", tensors[0], max_elements=24)
 
         landmarks_tensor = np.asarray(tensors[0]).flatten()
 
@@ -162,17 +165,12 @@ class MediaPipeHandLandmarkModel(BaseModel):
 
         # Second pass on inferred ROI for standalone accuracy.
         if self._should_run_refine(first_pass, confidence):
-            try:
-                bbox_ratio, touches_border = self._bbox_stats(first_pass)
-                log_tensor_debug(
-                    "refine_trigger",
-                    np.asarray([confidence, bbox_ratio, float(touches_border)], dtype=np.float32),
-                    model="mediapipe",
-                    task="keypoints",
-                    max_elements=3,
-                )
-            except Exception:
-                pass
+            bbox_ratio, touches_border = self._bbox_stats(first_pass)
+            self._debug_tensor(
+                "refine_trigger",
+                np.asarray([confidence, bbox_ratio, float(touches_border)], dtype=np.float32),
+                max_elements=3,
+            )
             refined = self._refine_from_first_pass(first_pass)
             if refined is not None:
                 kp_refined, conf_refined, hand_refined = refined
@@ -180,27 +178,13 @@ class MediaPipeHandLandmarkModel(BaseModel):
                     kp_array[0, :, :] = kp_refined
                     confidence = conf_refined
                     handedness = hand_refined
-                    try:
-                        log_tensor_debug(
-                            "refine_accept",
-                            np.asarray([conf_refined], dtype=np.float32),
-                            model="mediapipe",
-                            task="keypoints",
-                            max_elements=1,
-                        )
-                    except Exception:
-                        pass
+                    self._debug_tensor("refine_accept", np.asarray([conf_refined], dtype=np.float32), max_elements=1)
                 else:
-                    try:
-                        log_tensor_debug(
-                            "refine_reject",
-                            np.asarray([confidence, conf_refined], dtype=np.float32),
-                            model="mediapipe",
-                            task="keypoints",
-                            max_elements=2,
-                        )
-                    except Exception:
-                        pass
+                    self._debug_tensor(
+                        "refine_reject",
+                        np.asarray([confidence, conf_refined], dtype=np.float32),
+                        max_elements=2,
+                    )
 
         if self.config.enable_ulnar_finger_regularization:
             kp_array[0, :, :] = self._regularize_ulnar_fingers(kp_array[0, :, :])
@@ -364,9 +348,25 @@ class MediaPipeHandLandmarkModel(BaseModel):
                 target_len = (1.0 - s) * cur + s * ref_seg[j]
                 kp[c_idx] = parent + u * target_len
 
-        # Ring and little chains only.
         _apply_chain((13, 14, 15, 16))
         _apply_chain((17, 18, 19, 20))
+
+        # Directional inward pull to counter recurring outward bias on ulnar fingers in standalone mode.
+        ring_pull = float(np.clip(self.config.ring_inward_pull, 0.0, 0.5))
+        little_pull = float(np.clip(self.config.little_inward_pull, 0.0, 0.6))
+
+        # Joint-wise scaling.
+        scales = (0.6, 0.9, 1.1, 1.2)
+        ring_ids = (13, 14, 15, 16)
+        little_ids = (17, 18, 19, 20)
+        middle_ids = (9, 10, 11, 12)
+
+        for t, (r_i, l_i, m_i) in enumerate(zip(ring_ids, little_ids, middle_ids)):
+            rs = ring_pull * scales[t]
+            ls = little_pull * scales[t]
+
+            kp[r_i] = kp[r_i] + rs * (kp[m_i] - kp[r_i])
+            kp[l_i] = kp[l_i] + ls * (kp[r_i] - kp[l_i])
 
         if self._orig_size is not None:
             oh, ow = self._orig_size
