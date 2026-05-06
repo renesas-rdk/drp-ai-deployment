@@ -15,7 +15,8 @@ from ..utils import TransformParams, map_coordinates_to_original
 @dataclass
 class YOLOXPreprocessConfig:
     input_size: Optional[Tuple[int, int]] = (640, 640)
-    to_rgb: bool = False
+    input_color_space: str = "rgb"
+    model_color_space: str = "rgb"
     to_chw: bool = True
     add_batch_dim: bool = True
     scale: float = 1.0 / 255.0
@@ -111,8 +112,11 @@ class YOLOXModel(BaseModel):
             # Fallback: validate size only
             self._validate_size(input_data)
             data = input_data.astype(np.float32, copy=False)
-            if self.config.to_rgb and data.ndim >= 3 and data.shape[-1] == 3:
-                data = data[..., ::-1]
+            data = self._convert_color_space(
+                data,
+                input_color_space=self.config.input_color_space,
+                model_color_space=self.config.model_color_space,
+            )
             if self.config.scale is not None:
                 data = data * float(self.config.scale)
             data = self._to_chw_if_needed(data)
@@ -140,8 +144,11 @@ class YOLOXModel(BaseModel):
             result[top : top + new_h, left : left + new_w] = resized
 
         data = result.astype(np.float32, copy=False)
-        if self.config.to_rgb and data.ndim >= 3 and data.shape[2] == 3:
-            data = data[..., ::-1]
+        data = self._convert_color_space(
+            data,
+            input_color_space=self.config.input_color_space,
+            model_color_space=self.config.model_color_space,
+        )
         if self.config.scale is not None:
             data = data * float(self.config.scale)
 

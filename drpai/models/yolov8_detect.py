@@ -16,7 +16,8 @@ from ..utils import TransformParams, map_coordinates_to_original
 @dataclass
 class YOLOv8PreprocessConfig:
     input_size: Optional[Tuple[int, int]] = (640, 640)
-    to_rgb: bool = False
+    input_color_space: str = "rgb"
+    model_color_space: str = "rgb"
     to_chw: bool = True
     add_batch_dim: bool = True
     scale: float = 1.0
@@ -66,24 +67,6 @@ class YOLOv8Model(BaseModel):
         self.post_config = post_config or YOLOv8PostprocessConfig()
         super().__init__(preprocessor=None, postprocessor=None, runtime=runtime, model_metadata=model_metadata)
 
-        # Optional runtime overrides for quick preprocessing diagnostics.
-        # Examples:
-        #   DRPAI_YOLOV8_SCALE=1
-        #   DRPAI_YOLOV8_TO_RGB=1
-        env_scale = os.environ.get("DRPAI_YOLOV8_SCALE")
-        if env_scale is not None:
-            try:
-                self.config.scale = float(env_scale)
-            except Exception:
-                pass
-        env_to_rgb = os.environ.get("DRPAI_YOLOV8_TO_RGB")
-        if env_to_rgb is not None:
-            v = str(env_to_rgb).strip().lower()
-            if v in ("1", "true", "yes", "on"):
-                self.config.to_rgb = True
-            elif v in ("0", "false", "no", "off"):
-                self.config.to_rgb = False
-
         # Transform parameters created during preprocess -> used to map coords back to original
         self._transform: Optional[TransformParams] = None
 
@@ -126,8 +109,11 @@ class YOLOv8Model(BaseModel):
             result[top : top + new_h, left : left + new_w] = resized
 
         data = result.astype(np.float32, copy=False)
-        if self.config.to_rgb and data.ndim >= 3 and data.shape[2] == 3:
-            data = data[..., ::-1]
+        data = self._convert_color_space(
+            data,
+            input_color_space=self.config.input_color_space,
+            model_color_space=self.config.model_color_space,
+        )
 
         if self.config.scale is not None:
             data = data * float(self.config.scale)

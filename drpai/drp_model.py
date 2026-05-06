@@ -130,6 +130,28 @@ class BaseModel(AbstractBase):
             raise RuntimeError("No runtime configured for inference")
         return self.runtime.infer(model_input)
 
+    def _convert_color_space(
+        self,
+        data: np.ndarray,
+        *,
+        input_color_space: str = "rgb",
+        model_color_space: str = "rgb",
+    ) -> np.ndarray:
+        """Convert 3-channel image layout between RGB/BGR.
+        """
+        if data.ndim < 3 or data.shape[-1] != 3:
+            return data
+
+        src = str(input_color_space).strip().lower()
+        dst = str(model_color_space).strip().lower()
+        if src not in ("rgb", "bgr"):
+            raise ValueError(f"Unsupported input_color_space '{input_color_space}', expected 'rgb' or 'bgr'")
+        if dst not in ("rgb", "bgr"):
+            raise ValueError(f"Unsupported model_color_space '{model_color_space}', expected 'rgb' or 'bgr'")
+        if src == dst:
+            return data
+        return data[..., ::-1]
+
     @abstractmethod
     def postprocess(self, model_output: Any) -> Any:
         raise NotImplementedError()

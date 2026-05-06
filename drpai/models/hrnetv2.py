@@ -14,7 +14,8 @@ from ..debug import log_tensor_debug
 @dataclass
 class HRNetV2PreprocessConfig:
     input_size: Optional[Tuple[int, int]] = (256, 256)
-    to_rgb: bool = False
+    input_color_space: str = "rgb"
+    model_color_space: str = "rgb"
     to_chw: bool = True
     add_batch_dim: bool = True
     scale: float = 1.0 / 255.0
@@ -52,8 +53,11 @@ class HRNetV2Model(BaseModel):
 
         data = data.astype(np.float32, copy=False)
 
-        if self.config.to_rgb and data.ndim >= 3 and data.shape[-1] == 3:
-            data = data[..., ::-1]
+        data = self._convert_color_space(
+            data,
+            input_color_space=self.config.input_color_space,
+            model_color_space=self.config.model_color_space,
+        )
 
         if self.config.scale is not None:
             data = data * float(self.config.scale)
