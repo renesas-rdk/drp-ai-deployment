@@ -223,133 +223,47 @@ class YOLOv8OBBModel(BaseModel):
         return dfl_all_out.astype(np.float32), sigmoid_all_out.astype(np.float32), angle_all_out.astype(np.float32)
 
     def postprocess(self, model_output: Any) -> OBBDetections:
-        # Expect list: pred,dfl,pred,dfl,pred,dfl, angle0, angle1, angle2 (angles last 3)
-        if isinstance(model_output, dict):
-            # Extract raw fields
-            raw_centers = model_output.get("centers", None)
-            raw_sizes = model_output.get("sizes", None)
-            raw_angles = model_output.get("angles", None)
-            raw_scores = model_output.get("scores", None)
-            raw_labels = model_output.get("labels", None)
-
-            # Normalize centers and sizes to shape (N,2)
-            def _normalize_2d(raw, name):
-                if raw is None:
-                    return np.zeros((0, 2), dtype=np.float32)
-                arr = np.asarray(raw, dtype=np.float32)
-                if arr.ndim == 1 and arr.size == 0:
-                    return arr.reshape((0, 2))
-                if arr.ndim == 1 and arr.size == 2:
-                    return arr.reshape((1, 2))
-                if arr.ndim == 2 and arr.shape[1] == 2:
-                    return arr.astype(np.float32)
-                if arr.ndim == 2 and arr.shape[1] != 2:
-                    if arr.size == 0:
-                        return np.zeros((0, 2), dtype=np.float32)
-                    if arr.shape[1] > 2:
-                        return arr[:, :2].astype(np.float32)
-                    # pad with zeros
-                    pad_cols = 2 - arr.shape[1]
-                    return np.pad(arr, ((0, 0), (0, pad_cols)), mode="constant", constant_values=0).astype(np.float32)
-                raise ValueError(f"Unable to normalize {name} into shape (N,2);")
-
-            centers = _normalize_2d(raw_centers, "centers")
-            sizes = _normalize_2d(raw_sizes, "sizes")
-
-            # Normalize 1-D arrays: angles, scores, labels
-            def _normalize_1d(raw, dtype, name):
-                if raw is None:
-                    return np.zeros((0,), dtype=dtype)
-                arr = np.asarray(raw, dtype=dtype)
-                if arr.ndim == 0:
-                    return np.full((1,), arr.item(), dtype=dtype)
-                if arr.ndim == 1:
-                    return arr.astype(dtype)
-                # flatten any higher-dim structure
-                return arr.reshape(-1).astype(dtype)
-
-            angles = _normalize_1d(raw_angles, np.float32, "angles")
-            scores = _normalize_1d(raw_scores, np.float32, "scores")
-            labels = _normalize_1d(raw_labels, np.int64, "labels")
-
-            # Determine target length and pad/truncate all fields to match
-            lengths = [centers.shape[0], sizes.shape[0], angles.size, scores.size, labels.size]
-            n = int(max(lengths)) if any(lengths) else 0
-
-            if centers.shape[0] < n:
-                if centers.shape[0] == 0:
-                    centers = np.zeros((n, 2), dtype=np.float32)
-                else:
-                    pad_rows = n - centers.shape[0]
-                    centers = np.vstack([centers, np.zeros((pad_rows, 2), dtype=np.float32)])
-            else:
-                centers = centers[:n].astype(np.float32)
-
-            if sizes.shape[0] < n:
-                if sizes.shape[0] == 0:
-                    sizes = np.zeros((n, 2), dtype=np.float32)
-                else:
-                    pad_rows = n - sizes.shape[0]
-                    sizes = np.vstack([sizes, np.zeros((pad_rows, 2), dtype=np.float32)])
-            else:
-                sizes = sizes[:n].astype(np.float32)
-
-            if angles.size < n:
-                angles = np.concatenate([angles, np.zeros((n - angles.size,), dtype=np.float32)])
-            else:
-                angles = angles[:n].astype(np.float32)
-
-            if scores.size < n:
-                scores = np.concatenate([scores, np.zeros((n - scores.size,), dtype=np.float32)])
-            else:
-                scores = scores[:n].astype(np.float32)
-
-            if labels.size < n:
-                labels = np.concatenate([labels, np.zeros((n - labels.size,), dtype=np.int64)])
-            else:
-                labels = labels[:n].astype(np.int64)
-
-            return OBBDetections(centers=centers, sizes=sizes, angles=angles, scores=scores, labels=labels)
-
-        # Split tensors: parity expects prediction/DFL pairs plus 3 angle tensors.
-        if len(model_output) < 9:
-            return OBBDetections(
-                centers=np.zeros((0, 2), dtype=np.float32),
-                sizes=np.zeros((0, 2), dtype=np.float32),
-                angles=np.zeros((0,), dtype=np.float32),
-                scores=np.zeros((0,), dtype=np.float32),
-                labels=np.zeros((0,), dtype=np.int64),
-            )
+        if not isinstance(model_output, (list, tuple)):
+            raise ValueError("YOLOv8 OBB expects list/tuple outputs with 9 tensors (pred,dfl)x3 + anglex3")
+        if len(model_output) != 9:
+            raise ValueError(f"YOLOv8 OBB expects exactly 9 output tensors, got {len(model_output)}")
 
         prediction_tensors = []
         dfl_tensors = []
         angles_tensors = []
 
-        # first n-3 entries are alternating pred/dfl
+        # first 6 entries are alternating pred/dfl
         for i, t in enumerate(model_output[:-3]):
             arr = np.asarray(t)
-            try:
-                if i % 2 == 0:
-                    log_tensor_debug("prediction_tensor", arr, model="yolov8_obb", task="prediction", max_elements=12)
-                    prediction_tensors.append(arr)
-                else:
-                    log_tensor_debug("dfl_tensor", arr, model="yolov8_obb", task="dfl", max_elements=12)
-                    dfl_tensors.append(arr)
-            except Exception:
-                if i % 2 == 0:
-                    prediction_tensors.append(arr)
-                else:
-                    dfl_tensors.append(arr)
+            if arr.ndim != 4 or arr.shape[0] != 1:
+                raise ValueError(f"YOLOv8 OBB output[{i}] must have shape [1,C,H,W], got {arr.shape}")
+            if i % 2 == 0:
+                log_tensor_debug("prediction_tensor", arr, model="yolov8_obb", task="prediction", max_elements=12)
+                prediction_tensors.append(arr)
+            else:
+                if int(arr.shape[1]) != 4 * REG_MAX:
+                    raise ValueError(f"YOLOv8 OBB DFL output[{i}] expected channel {4 * REG_MAX}, got {arr.shape[1]}")
+                log_tensor_debug("dfl_tensor", arr, model="yolov8_obb", task="dfl", max_elements=12)
+                dfl_tensors.append(arr)
 
         # last 3 are angles
         angles_tensors = []
         for idx, x in enumerate(model_output[-3:]):
             arr = np.asarray(x)
+            if arr.ndim != 4 or arr.shape[0] != 1 or arr.shape[1] != 1:
+                raise ValueError(f"YOLOv8 OBB angle output[{idx}] must have shape [1,1,H,W], got {arr.shape}")
             try:
                 log_tensor_debug(f"angle_tensor_{idx}", arr, model="yolov8_obb", task="angle", max_elements=12)
             except Exception:
                 pass
             angles_tensors.append(arr)
+        log_tensor_debug(
+            "tensor_split_counts",
+            np.asarray([len(prediction_tensors), len(dfl_tensors), len(angles_tensors)], dtype=np.float32),
+            model="yolov8_obb",
+            task="postprocess",
+            max_elements=3,
+        )
 
         dfl_all_out, sigmoid_all_out, angle_all_out = self._postprocess_dfl_predictions_obb(prediction_tensors, dfl_tensors, angles_tensors)
 

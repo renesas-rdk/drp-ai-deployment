@@ -5,7 +5,6 @@ from typing import Any, Optional, Tuple
 
 import numpy as np
 import cv2
-import os
 
 from ..drp_model import BaseModel
 from ..types import Detections
@@ -26,7 +25,7 @@ class YOLOv8PreprocessConfig:
 
 @dataclass
 class YOLOv8PostprocessConfig:
-    score_threshold: float = 0.5
+    score_threshold: float = 0.7
     nms_iou_threshold: float = 0.45
     # Softmax fallback controls: enable only when helpful; cap candidates
     softmax_fallback_enabled: bool = False
@@ -34,9 +33,11 @@ class YOLOv8PostprocessConfig:
     # If None, fallback uses max(self.score_threshold*0.5, 0.05)
     softmax_fallback_score_threshold: Optional[float] = None
     # Per-class pre-NMS top-k
-    pre_nms_topk: Optional[int] = None
+    pre_nms_topk: Optional[int] = 300
     # Global top-k cap after NMS to keep output practical.
-    max_detections: Optional[int] = 100
+    max_detections: Optional[int] = 30
+    # Drop tiny boxes in original-image space to reduce low-quality clutter.
+    min_box_size: float = 4.0
     # If no candidates after thresholding, optionally keep top-k sigmoid
     # candidates (only for non-log-softmax outputs) to avoid empty results on
     # low-logit deployments.
@@ -50,9 +51,8 @@ REG_MAX = 16
 class YOLOv8Model(BaseModel):
     """YOLOv8 Detect model (DFL) - postprocessing.
 
-    This implementation expects the runtime to return a list/tuple of numpy arrays
+    This implementation expects the runtime to return a list/tuple of 6 numpy arrays
     where outputs alternate: prediction, dfl, prediction, dfl, prediction, dfl.
-    A forgiving fallback handles simple array/dict outputs.
     """
 
     def __init__(
@@ -272,86 +272,34 @@ class YOLOv8Model(BaseModel):
 
         return dfl_all_out.astype(np.float32), sigmoid_all_out.astype(np.float32)
 
-    def _fallback_postprocess(self, model_output: Any) -> Detections:
-        # Keep the simple, forgiving behaviour from the original implementation
-        if isinstance(model_output, dict):
-            boxes = np.asarray(model_output.get("boxes", np.zeros((0, 4), dtype=np.float32)))
-            scores = np.asarray(model_output.get("scores", np.zeros((boxes.shape[0],), dtype=np.float32)))
-            labels = np.asarray(model_output.get("labels", np.zeros((boxes.shape[0],), dtype=np.int64)))
-            return Detections(boxes=boxes, scores=scores, labels=labels)
-
-        data = np.asarray(model_output)
-        if data.ndim == 3 and data.shape[0] == 1:
-            data = data[0]
-        if data.ndim != 2 or data.shape[1] < 6:
-            return Detections(boxes=np.zeros((0, 4), dtype=np.float32), scores=np.zeros((0,), dtype=np.float32), labels=np.zeros((0,), dtype=np.int64))
-
-        boxes = data[:, 0:4].astype(np.float32, copy=False)
-        scores = data[:, 4].astype(np.float32, copy=False)
-        labels = data[:, 5].astype(np.int64, copy=False)
-        # Convert from center-format (x,y,w,h) to xyxy and return
-        cx = boxes[:, 0]
-        cy = boxes[:, 1]
-        w = boxes[:, 2]
-        h = boxes[:, 3]
-        x1 = cx - w / 2.0
-        y1 = cy - h / 2.0
-        x2 = x1 + w
-        y2 = y1 + h
-        out_boxes = np.stack([x1, y1, x2, y2], axis=1)
-        return Detections(boxes=out_boxes, scores=scores, labels=labels)
-
     def postprocess(self, model_output: Any) -> Detections:
-        # Parse multi-output tensors (prediction + DFL). Older exports may return
-        # strict alternating order, while others return grouped outputs.
         if not isinstance(model_output, (list, tuple)):
-            return self._fallback_postprocess(model_output)
-
-        parsed_outputs: list[np.ndarray] = []
-        for t in model_output:
-            arr = np.asarray(t)
-            parsed_outputs.append(arr)
+            raise ValueError("YOLOv8 Detect expects list/tuple outputs with 6 tensors (pred,dfl)x3")
+        if len(model_output) != 6:
+            raise ValueError(f"YOLOv8 Detect expects exactly 6 output tensors, got {len(model_output)}")
 
         prediction_tensors: list[np.ndarray] = []
         dfl_tensors: list[np.ndarray] = []
-
-        # Preferred path: classify by channel count (DFL channels are typically
-        # 4 * REG_MAX == 64 for YOLOv8 detect).
-        for arr in parsed_outputs:
-            ch = None
-            if arr.ndim == 4 and arr.shape[0] == 1:
-                ch = int(arr.shape[1])
-            elif arr.ndim == 3:
-                ch = int(arr.shape[0])
-
-            if ch == 4 * REG_MAX:
-                dfl_tensors.append(arr)
-            elif ch is not None and ch > 0:
+        for i, t in enumerate(model_output):
+            arr = np.asarray(t)
+            if arr.ndim != 4 or arr.shape[0] != 1:
+                raise ValueError(f"YOLOv8 Detect output[{i}] must have shape [1,C,H,W], got {arr.shape}")
+            if i % 2 == 0:
                 prediction_tensors.append(arr)
+                log_tensor_debug("prediction_tensor", arr, model="yolov8", task="prediction", max_elements=12)
+            else:
+                if int(arr.shape[1]) != 4 * REG_MAX:
+                    raise ValueError(f"YOLOv8 Detect DFL output[{i}] expected channel {4 * REG_MAX}, got {arr.shape[1]}")
+                dfl_tensors.append(arr)
+                log_tensor_debug("dfl_tensor", arr, model="yolov8", task="dfl", max_elements=12)
 
-        # Backward compatibility: if channel-based parsing fails, use legacy
-        # alternating split.
-        if len(prediction_tensors) == 0 or len(dfl_tensors) == 0:
-            prediction_tensors = []
-            dfl_tensors = []
-            for i, arr in enumerate(parsed_outputs):
-                if i % 2 == 0:
-                    prediction_tensors.append(arr)
-                else:
-                    dfl_tensors.append(arr)
-
-        pred_ids = {id(x) for x in prediction_tensors}
-        for i, arr in enumerate(parsed_outputs):
-            try:
-                if id(arr) in pred_ids:
-                    log_tensor_debug("prediction_tensor", arr, model="yolov8", task="prediction", max_elements=12)
-                else:
-                    log_tensor_debug("dfl_tensor", arr, model="yolov8", task="dfl", max_elements=12)
-            except Exception:
-                pass
-
-        if len(prediction_tensors) == 0 or len(dfl_tensors) == 0:
-            return self._fallback_postprocess(model_output)
+        log_tensor_debug(
+            "tensor_split_counts",
+            np.asarray([len(prediction_tensors), len(dfl_tensors)], dtype=np.float32),
+            model="yolov8",
+            task="postprocess",
+            max_elements=2,
+        )
 
         dfl_all_out, sigmoid_all_out = self._postprocess_dfl_predictions(prediction_tensors, dfl_tensors)
 
@@ -409,6 +357,12 @@ class YOLOv8Model(BaseModel):
 
         pred_class_sub = pred_class[keep_idx].astype(np.int64)
         scores_sub = probabilities[keep_idx].astype(np.float32)
+        if self.post_config.pre_nms_topk is not None and self.post_config.pre_nms_topk > 0 and scores_sub.size > self.post_config.pre_nms_topk:
+            topk = int(self.post_config.pre_nms_topk)
+            ord_pre = scores_sub.argsort()[::-1][:topk]
+            boxes_xyxy = boxes_xyxy[ord_pre]
+            pred_class_sub = pred_class_sub[ord_pre]
+            scores_sub = scores_sub[ord_pre]
 
         # Debug: log pre-NMS candidate count and a top-k sample (x1,y1,x2,y2,score,label)
         try:
@@ -444,6 +398,12 @@ class YOLOv8Model(BaseModel):
         boxes_final = boxes_xyxy[final_keep]
         scores_final = scores_sub[final_keep]
         labels_final = pred_class_sub[final_keep]
+        if self.post_config.max_detections is not None and self.post_config.max_detections > 0 and scores_final.size > self.post_config.max_detections:
+            topn = int(self.post_config.max_detections)
+            ord_fin = scores_final.argsort()[::-1][:topn]
+            boxes_final = boxes_final[ord_fin]
+            scores_final = scores_final[ord_fin]
+            labels_final = labels_final[ord_fin]
 
         # Clip final boxes to original image bounds and remove degenerate boxes
         if boxes_final.shape[0] > 0 and self._transform is not None:
@@ -454,11 +414,12 @@ class YOLOv8Model(BaseModel):
             boxes_final[:, 2] = np.clip(boxes_final[:, 2], 0.0, max(0.0, ow - 1.0))
             boxes_final[:, 3] = np.clip(boxes_final[:, 3], 0.0, max(0.0, oh - 1.0))
 
-        # Filter out boxes that are too small or degenerate (width/height < 1px)
+        # Filter out boxes that are too small or degenerate
         if boxes_final.shape[0] > 0:
             widths = boxes_final[:, 2] - boxes_final[:, 0]
             heights = boxes_final[:, 3] - boxes_final[:, 1]
-            good_mask = np.logical_and(widths >= 1.0, heights >= 1.0)
+            min_wh = float(self.post_config.min_box_size)
+            good_mask = np.logical_and(widths >= min_wh, heights >= min_wh)
             if not np.all(good_mask):
                 boxes_final = boxes_final[good_mask]
                 scores_final = scores_final[good_mask]

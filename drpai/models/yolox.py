@@ -27,7 +27,9 @@ class YOLOXPreprocessConfig:
 class YOLOXPostprocessConfig:
     score_threshold: float = 0.25
     iou_threshold: float = 0.45
-    
+    apply_sigmoid_to_objectness: bool = False
+    apply_sigmoid_to_classes: bool = False
+    strict_output_structure: bool = True
 
 
 def _batched_nms(boxes: np.ndarray, scores: np.ndarray, labels: np.ndarray, iou_threshold: float) -> list[int]:
@@ -177,97 +179,17 @@ class YOLOXModel(BaseModel):
             return x, y
         return map_coordinates_to_original(x, y, self._transform)
 
+    @staticmethod
+    def _sigmoid(values: np.ndarray) -> np.ndarray:
+        if values.size == 0:
+            return values.astype(np.float32, copy=False)
+        v = values.astype(np.float32, copy=False)
+        return 1.0 / (1.0 + np.exp(-v))
+
     def postprocess(self, model_output: Any) -> Detections:
-        # Dict-style outputs
-        if isinstance(model_output, dict):
-            # Coerce None or malformed dict fields into safe, typed numpy arrays
-            raw_boxes = model_output.get("boxes", None)
-            if raw_boxes is None:
-                boxes = np.zeros((0, 4), dtype=np.float32)
-            else:
-                boxes = np.asarray(raw_boxes, dtype=np.float32)
-                if boxes.ndim == 1 and boxes.size == 0:
-                    boxes = boxes.reshape((0, 4))
-                elif boxes.ndim == 1 and boxes.size == 4:
-                    boxes = boxes.reshape((1, 4))
-                elif boxes.ndim == 2 and boxes.shape[1] != 4:
-                    if boxes.size == 0:
-                        boxes = np.zeros((0, 4), dtype=np.float32)
-                    elif boxes.shape[1] > 4:
-                        boxes = boxes[:, :4]
-                    else:
-                        pad_cols = 4 - boxes.shape[1]
-                        boxes = np.pad(boxes, ((0, 0), (0, pad_cols)), mode="constant", constant_values=0).astype(np.float32)
-
-            raw_scores = model_output.get("scores", None)
-            n = boxes.shape[0]
-            if raw_scores is None:
-                scores = np.zeros((n,), dtype=np.float32)
-            else:
-                scores = np.asarray(raw_scores, dtype=np.float32)
-                if scores.ndim == 0:
-                    scores = np.full((n,), float(scores), dtype=np.float32)
-                elif scores.size != n:
-                    if scores.size == 0:
-                        scores = np.zeros((n,), dtype=np.float32)
-                    elif scores.size > n:
-                        scores = scores[:n]
-                    else:
-                        scores = np.concatenate([scores, np.zeros((n - scores.size,), dtype=np.float32)])
-
-            raw_labels = model_output.get("labels", None)
-            if raw_labels is None:
-                labels = np.zeros((n,), dtype=np.int64)
-            else:
-                labels = np.asarray(raw_labels, dtype=np.int64)
-                if labels.ndim == 0:
-                    labels = np.full((n,), int(labels), dtype=np.int64)
-                elif labels.size != n:
-                    if labels.size == 0:
-                        labels = np.zeros((n,), dtype=np.int64)
-                    elif labels.size > n:
-                        labels = labels[:n]
-                    else:
-                        labels = np.concatenate([labels, np.zeros((n - labels.size,), dtype=np.int64)])
-
-            return Detections(boxes=boxes, scores=scores, labels=labels)
-
         outputs = model_output
-        # If outputs is a single ndarray in unified format, try to parse it
-        if isinstance(outputs, np.ndarray):
-            data = outputs
-            # Accept (1, N, box_data) or (N, box_data)
-            if data.ndim == 3 and data.shape[0] == 1:
-                data = data[0]
-            if data.ndim == 2 and data.shape[1] >= 6:
-                # Treat as flat rows: cx,cy,w,h,obj_conf,class_probs...
-                cx = data[:, 0]
-                cy = data[:, 1]
-                w = data[:, 2]
-                h = data[:, 3]
-                obj_conf = data[:, 4]
-                class_probs = data[:, 5:]
-                if class_probs.size == 0:
-                    class_ids = np.zeros((data.shape[0],), dtype=np.int64)
-                    class_conf = np.ones((data.shape[0],), dtype=np.float32)
-                else:
-                    class_ids = np.argmax(class_probs, axis=1).astype(np.int64)
-                    class_conf = np.max(class_probs, axis=1).astype(np.float32)
-                scores = obj_conf * class_conf
-                x1 = cx - w / 2.0
-                y1 = cy - h / 2.0
-                x2 = x1 + w
-                y2 = y1 + h
-                boxes = np.stack([x1, y1, x2, y2], axis=1).astype(np.float32)
-                keep_mask = scores >= float(self.post_config.score_threshold)
-                boxes = boxes[keep_mask]
-                scores = scores[keep_mask]
-                labels = class_ids[keep_mask]
-                return Detections(boxes=boxes, scores=scores.astype(np.float32), labels=labels.astype(np.int64))
-
-        # Otherwise assume outputs is list/tuple of scale tensors
         if not isinstance(outputs, (list, tuple)):
-            return Detections(boxes=np.zeros((0, 4), dtype=np.float32), scores=np.zeros((0,), dtype=np.float32), labels=np.zeros((0,), dtype=np.int64))
+            raise ValueError("YOLOX expects list/tuple outputs with multi-scale tensors [1,C,H,W]")
 
         bboxes = []
         confidences = []
@@ -275,63 +197,75 @@ class YOLOXModel(BaseModel):
 
         target_h, target_w = self.config.input_size
 
-        for tensor in outputs:
+        for tensor_idx, tensor in enumerate(outputs):
             arr = np.asarray(tensor)
-            try:
-                log_tensor_debug("scale_tensor", arr, model="yolox", task="detection", max_elements=12)
-            except Exception:
-                pass
-            if arr.size == 0:
+            if arr.ndim != 4 or arr.shape[0] != 1:
+                if self.post_config.strict_output_structure:
+                    raise ValueError(f"YOLOX output[{tensor_idx}] must have shape [1,C,H,W], got {arr.shape}")
                 continue
-            if arr.ndim == 4 and arr.shape[0] == 1:
-                channels = arr.shape[1]
-                height = arr.shape[2]
-                width = arr.shape[3]
+            channels = int(arr.shape[1])
+            height = int(arr.shape[2])
+            width = int(arr.shape[3])
+            if channels < 6:
+                raise ValueError(f"YOLOX output[{tensor_idx}] expected at least 6 channels, got {channels}")
 
-                stride = float(target_w) / float(width)
+            log_tensor_debug("scale_tensor", arr, model="yolox", task="detection", max_elements=12)
+            stride = float(target_w) / float(width)
+            view = arr[0].astype(np.float32, copy=False)
 
-                # view as (C, H, W) and operate in float32 for stability
-                view = arr[0]
-                if view.dtype != np.float32:
-                    view = view.astype(np.float32, copy=False)
+            obj_map = view[4, :, :].reshape(-1)
+            if self.post_config.apply_sigmoid_to_objectness:
+                obj_map = self._sigmoid(obj_map)
+            cls_map = view[5:channels, :, :].reshape(channels - 5, -1)
+            if self.post_config.apply_sigmoid_to_classes:
+                cls_map = self._sigmoid(cls_map)
 
-                for hh in range(height):
-                    for ww in range(width):
-                        # parity: use raw objectness score (no sigmoid here)
-                        obj_conf = float(view[4, hh, ww])
-                        if obj_conf < float(self.post_config.score_threshold):
-                            continue
+            max_class_conf_map = np.max(cls_map, axis=0)
+            max_class_id_map = np.argmax(cls_map, axis=0).astype(np.int64)
+            conf_map = obj_map * max_class_conf_map
+            log_tensor_debug(
+                "score_decode",
+                np.asarray(
+                    [
+                        float(channels),
+                        float(height),
+                        float(width),
+                        float(np.max(obj_map)),
+                        float(np.mean(obj_map)),
+                        float(np.max(max_class_conf_map)),
+                        float(np.mean(max_class_conf_map)),
+                    ],
+                    dtype=np.float32,
+                ),
+                model="yolox",
+                task="detection",
+            )
 
-                        # parity: use raw class scores (no sigmoid here)
-                        if channels > 5:
-                            class_scores = view[5:5 + (channels - 5), hh, ww].astype(np.float32)
-                            max_class_id = int(np.argmax(class_scores))
-                            max_class_conf = float(class_scores[max_class_id])
-                        else:
-                            max_class_id = 0
-                            max_class_conf = 1.0
+            for hh in range(height):
+                for ww in range(width):
+                    idx = hh * width + ww
+                    confidence = float(conf_map[idx])
+                    if confidence < float(self.post_config.score_threshold):
+                        continue
+                    max_class_id = int(max_class_id_map[idx])
 
-                        confidence = obj_conf * max_class_conf
-                        if confidence < float(self.post_config.score_threshold):
-                            continue
+                    cx = (float(view[0, hh, ww]) + float(ww)) * stride
+                    cy = (float(view[1, hh, ww]) + float(hh)) * stride
+                    wval = float(np.exp(float(view[2, hh, ww]))) * stride
+                    hval = float(np.exp(float(view[3, hh, ww]))) * stride
+                    if wval < 5.0 or hval < 5.0:
+                        continue
 
-                        cx = (float(view[0, hh, ww]) + float(ww)) * stride
-                        cy = (float(view[1, hh, ww]) + float(hh)) * stride
-                        wval = float(np.exp(float(view[2, hh, ww]))) * stride
-                        hval = float(np.exp(float(view[3, hh, ww]))) * stride
+                    x = cx - wval / 2.0
+                    y = cy - hval / 2.0
+                    x2 = x + wval
+                    y2 = y + hval
 
-                        if wval < 5.0 or hval < 5.0:
-                            continue
+                    bboxes.append([x, y, x2, y2])
+                    confidences.append(confidence)
+                    class_ids.append(max_class_id)
 
-                        x = cx - wval / 2.0
-                        y = cy - hval / 2.0
-                        x2 = x + wval
-                        y2 = y + hval
-
-                        bboxes.append([x, y, x2, y2])
-                        confidences.append(confidence)
-                        class_ids.append(max_class_id)
-
+        log_tensor_debug("decoded_candidate_count", np.asarray([len(bboxes)], dtype=np.float32), model="yolox", task="detection", max_elements=1)
         if len(bboxes) == 0:
             return Detections(boxes=np.zeros((0, 4), dtype=np.float32), scores=np.zeros((0,), dtype=np.float32), labels=np.zeros((0,), dtype=np.int64))
 
@@ -367,6 +301,7 @@ class YOLOXModel(BaseModel):
 
         # Run per-class NMS on filtered candidates
         keep_indices = _batched_nms(boxes_np, scores_np, labels_np, float(self.post_config.iou_threshold))
+        log_tensor_debug("post_nms_kept_count", np.asarray([len(keep_indices)], dtype=np.float32), model="yolox", task="post_nms", max_elements=1)
 
         if not keep_indices:
             return Detections(boxes=np.zeros((0, 4), dtype=np.float32), scores=np.zeros((0,), dtype=np.float32), labels=np.zeros((0,), dtype=np.int64))

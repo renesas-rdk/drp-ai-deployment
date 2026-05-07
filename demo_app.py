@@ -21,6 +21,7 @@ from drpai.types import Keypoints
 from drpai.debug import log_tensor_debug
 import cv2
 from utility import draw_result
+from model_config_loader import load_model_entry
 
 # Allow env-style `DEBUG=1` argv token to enable debug; keep other tokens.
 _ASSIGNMENT_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
@@ -61,13 +62,24 @@ def _load_image(path: str) -> np.ndarray:
         return np.asarray(im)
 
 
-def _run_model(name: str, model_path: str, image_path: str) -> None:
+def _run_model(
+    name: str,
+    model_path: str,
+    image_path: str,
+    *,
+    label_map: Optional[dict[int, str]] = None,
+) -> None:
     """Create the model by name, attach the default runtime and run inference on the provided image.
 
     The image (JPEG/PNG) path is provided by the CLI and will be loaded and
     converted to an HxWx3 uint8 numpy array before preprocessing.
     """
     model = ModelRegistry.create(name)
+    if label_map:
+        model.label_map = dict(label_map)
+        if getattr(model, "model_metadata", None) is None:
+            model.model_metadata = {}
+        model.model_metadata["label_map"] = dict(label_map)
     model.load(model_path)
 
     img = _load_image(image_path)
@@ -123,11 +135,27 @@ def _run_model(name: str, model_path: str, image_path: str) -> None:
 def main(argv: Optional[list[str]] = None) -> None:
     parser = argparse.ArgumentParser(description="DRP-AI generic demo")
     parser.add_argument("--model", help="Registered model name (e.g. hrnetv2, yolov8)", required=True)
-    parser.add_argument("--model_path", help="Path to model pre-compiled deployment folder", required=True)
+    parser.add_argument("--model_path", help="Path to model pre-compiled deployment folder")
+    parser.add_argument("--model_key", help="Model key in models_config.yaml (e.g. yolox_hand)")
+    parser.add_argument("--models_config", help="Path to models_config.yaml. Defaults to drp-ai-deployment/models_config.yaml")
     parser.add_argument("--image", help="Path to input image (jpg/png)", required=True)
     args = parser.parse_args(argv)
 
-    _run_model(args.model, args.model_path, args.image)
+    resolved_model_path = args.model_path
+    resolved_label_map: Optional[dict[int, str]] = None
+    if args.model_key:
+        entry = load_model_entry(args.model_key, args.models_config)
+        resolved_label_map = entry.label_map
+
+    if not resolved_model_path:
+        raise ValueError("Missing required --model_path")
+
+    _run_model(
+        args.model,
+        resolved_model_path,
+        args.image,
+        label_map=resolved_label_map,
+    )
 
 
 if __name__ == "__main__":
