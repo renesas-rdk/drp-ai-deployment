@@ -19,7 +19,7 @@ class YOLOv8PreprocessConfig:
     model_color_space: str = "rgb"
     to_chw: bool = True
     add_batch_dim: bool = True
-    scale: float = 1.0
+    scale: float = 1.0 / 255.0
     pad_value: float = 114.0
 
 
@@ -43,6 +43,8 @@ class YOLOv8PostprocessConfig:
     # low-logit deployments.
     sigmoid_empty_fallback_topk: Optional[int] = None
     sigmoid_empty_fallback_min_score: float = 0.02
+    # Auto-detect whether class scores are probabilities ([0,1]) or logits.
+    auto_detect_score_domain: bool = True
 
 
 REG_MAX = 16
@@ -311,32 +313,43 @@ class YOLOv8Model(BaseModel):
         pred_class = np.argmax(class_scores, axis=1)
         max_pred = class_scores[np.arange(num_grid_points), pred_class]
 
-        # parity thresholding behavior by DFL sigmoid mode.
-        if self._dfl_mode() >= 2:
-            th = float(self.post_config.score_threshold)
-            if th <= 0.0:
-                th_prob = -np.finfo(np.float32).max
-            elif th >= 1.0:
-                th_prob = np.finfo(np.float32).max
-            else:
-                th_prob = np.log(th / (1.0 - th))
+        # Thresholding behavior by DFL sigmoid mode.
+        if self._dfl_mode() == 0:
+            probabilities = max_pred.astype(np.float32, copy=False)
+            keep_idx = np.where(probabilities > float(self.post_config.score_threshold))[0]
+        elif self._dfl_mode() == 1:
+            probabilities = 1.0 / (1.0 + np.exp(-max_pred.astype(np.float32, copy=False)))
+            keep_idx = np.where(probabilities > float(self.post_config.score_threshold))[0]
         else:
-            th_prob = float(self.post_config.score_threshold)
+            max_pred_f = max_pred.astype(np.float32, copy=False)
+            # Some deployments already output post-sigmoid class scores.
+            # Auto-detect that case to avoid applying a logit threshold to probabilities.
+            use_prob_domain = False
+            if self.post_config.auto_detect_score_domain and max_pred_f.size > 0:
+                smin = float(np.min(max_pred_f))
+                smax = float(np.max(max_pred_f))
+                use_prob_domain = (smin >= 0.0) and (smax <= 1.0)
 
-        probabilities = max_pred.astype(np.float32, copy=False)
-        if self._dfl_mode() == 1:
-            probabilities = 1.0 / (1.0 + np.exp(-probabilities))
+            if use_prob_domain:
+                probabilities = max_pred_f
+                keep_idx = np.where(probabilities > float(self.post_config.score_threshold))[0]
+            else:
+                th = float(self.post_config.score_threshold)
+                if th <= 0.0:
+                    th_logit = -np.finfo(np.float32).max
+                elif th >= 1.0:
+                    th_logit = np.finfo(np.float32).max
+                else:
+                    th_logit = np.log(th / (1.0 - th))
+                keep_idx = np.where(max_pred_f > th_logit)[0]
+                probabilities = 1.0 / (1.0 + np.exp(-max_pred_f))
 
-        keep_idx = np.where(probabilities > th_prob)[0]
         if keep_idx.size == 0:
             return Detections(
                 boxes=np.zeros((0, 4), dtype=np.float32),
                 scores=np.zeros((0,), dtype=np.float32),
                 labels=np.zeros((0,), dtype=np.int64),
             )
-
-        if self._dfl_mode() >= 2:
-            probabilities = 1.0 / (1.0 + np.exp(-max_pred.astype(np.float32, copy=False)))
 
         centers_x = preds[keep_idx, 0]
         centers_y = preds[keep_idx, 1]

@@ -27,6 +27,9 @@ DEFAULT_OPTIONS: Dict[str, Any] = {
     "skeletons": None,
     "is_rgb": False,
     "alpha": 1.0,
+    "text_color": (0, 255, 255),  # Yellow (BGR)
+    "text_background_color": (0, 0, 0),  # Black (BGR)
+    "text_background_alpha": 0.5,
 }
 
 MODEL_TASK_MAP = {
@@ -75,13 +78,8 @@ def _to_pixels(coords: np.ndarray, image_shape: Tuple[int, int], is_normalized: 
 
 
 def _class_color(label: Optional[int]) -> Tuple[int, int, int]:
-    if label is None:
-        return (0, 255, 0)
-    v = int(label)
-    r = (v * 37) % 255
-    g = (v * 97) % 255
-    b = (v * 197) % 255
-    return (int(b), int(g), int(r))
+    # Default detection color: green
+    return (0, 255, 0)
 
 
 def _draw_label(image: np.ndarray, text: str, topleft: Tuple[int, int], color: Tuple[int, int, int], opts: Dict[str, Any]) -> None:
@@ -93,8 +91,23 @@ def _draw_label(image: np.ndarray, text: str, topleft: Tuple[int, int], color: T
     x, y = int(topleft[0]), int(topleft[1])
     rect_tl = (x, max(0, y - h - 4))
     rect_br = (x + w + 4, y)
-    cv2.rectangle(image, rect_tl, rect_br, color, -1)
-    cv2.putText(image, text, (x + 2, y - 2), font, scale, (255, 255, 255), thickness, line_type)
+
+    bg_color = tuple(int(c) for c in opts.get("text_background_color", (0, 0, 0)))
+    bg_alpha = float(opts.get("text_background_alpha", 0.5))
+    bg_alpha = min(max(bg_alpha, 0.0), 1.0)
+    if bg_alpha >= 1.0:
+        cv2.rectangle(image, rect_tl, rect_br, bg_color, -1)
+    elif bg_alpha > 0.0:
+        x1, y1 = rect_tl
+        x2, y2 = rect_br
+        if x2 > x1 and y2 > y1:
+            roi = image[y1:y2, x1:x2]
+            overlay = np.full_like(roi, bg_color, dtype=np.uint8)
+            blended = cv2.addWeighted(overlay, bg_alpha, roi, 1.0 - bg_alpha, 0.0)
+            image[y1:y2, x1:x2] = blended
+
+    text_color = tuple(int(c) for c in opts.get("text_color", (0, 255, 255)))
+    cv2.putText(image, text, (x + 2, y - 2), font, scale, text_color, thickness, line_type)
 
 
 def _draw_keypoints(image: np.ndarray, keypoints: np.ndarray, scores: Optional[np.ndarray], skeleton: Optional[List[Tuple[int, int]]], opts: Dict[str, Any]) -> None:

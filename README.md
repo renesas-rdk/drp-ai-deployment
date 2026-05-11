@@ -137,7 +137,7 @@ python3 demo_app.py --model mediapipe --model_path ../mp_handlandmark_fhd_crop -
 ### 3.2 YOLOv8 Detection model
 
 ```bash
-python3 demo_app.py --model yolov8_detect --model_path ../yolov8n_onnx --image ../test_image/object_1.jpg
+python3 demo_app.py --model yolov8_detect --model_path ../yolov8_rps --model_key yolov8_rps --image ../test_image/rps_game.jpg
 ```
 
 ### 3.3 YOLOv8 OBB model
@@ -155,5 +155,5 @@ python3 demo_app.py --model hrnetv2 --model_path ../hrnetv2_hands_fhd_crop --ima
 ### 3.5 YOLOX model
 
 ```bash
-python3 demo_app.py --model yolox --model_path ../yolox_s_onnx --image ../test_image/object_1.jpg
+python3 demo_app.py --model yolox --model_path ../yolox_hand_fhd_crop --model_key yolox_hand --image ../test_image/hand_5.png
 ```
