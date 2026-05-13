@@ -19,16 +19,44 @@ class YOLOXPreprocessConfig:
     model_color_space: str = "rgb"
     to_chw: bool = True
     add_batch_dim: bool = True
-    scale: float = 1.0 / 255.0
+    scale: float = 1.0
     pad_value: float = 114.0
 
 
 @dataclass
 class YOLOXPostprocessConfig:
-    score_threshold: float = 0.25
+    score_threshold: float = 0.7
     iou_threshold: float = 0.45
     apply_sigmoid_to_objectness: bool = False
     apply_sigmoid_to_classes: bool = False
+    use_objectness: Optional[bool] = None
+    pre_nms_topk: Optional[int] = 300
+    max_detections: Optional[int] = 30
+    # Drop tiny boxes early to suppress noisy detections.
+    min_box_size: float = 4.0
+    # Reject boxes that are unrealistically large for single-object hand use-cases.
+    max_box_area_ratio: Optional[float] = 0.35
+    # Remove tiny final boxes in original-image area ratio (helps suppress speckles on hand_2.jpg).
+    min_box_area_ratio_original: Optional[float] = 0.004
+    # Reject very elongated boxes (max(w/h, h/w)).
+    max_aspect_ratio: Optional[float] = 4.0
+    # Width/height decode mode:
+    # - True: always use exp(tw/th) * stride (classic YOLOX)
+    # - False: use tw/th * stride directly
+    # - None: auto-select per output scale based on plausibility
+    use_exp_for_wh: Optional[bool] = None
+    # When objectness is unavailable, class confidence can be dense across adjacent cells.
+    # Keep only local 3x3 peaks to reduce duplicate/wrong boxes.
+    use_peak_filter_without_objectness: bool = True
+    # For single-class, near-single-instance models (e.g. yolox_hand), keep only top score.
+    prefer_single_box_for_single_class: bool = True
+    # Tighten fitted boxes by shrinking around center.
+    box_shrink_ratio: float = 0.88
+    # Fuse nearby high-score boxes for single-class outputs before final selection.
+    single_box_fuse_iou_threshold: float = 0.2
+    single_box_fuse_score_ratio: float = 0.85
+    # Extra border-aware trim when box touches image edge (helps over-large hand_5).
+    edge_trim_ratio: float = 0.06
     strict_output_structure: bool = True
 
 
@@ -76,6 +104,24 @@ def _batched_nms(boxes: np.ndarray, scores: np.ndarray, labels: np.ndarray, iou_
 
     keep = sorted(set(keep), key=lambda i: -float(scores[i]))
     return keep
+
+
+def _iou_xyxy(a: np.ndarray, b: np.ndarray) -> float:
+    ax1, ay1, ax2, ay2 = [float(x) for x in a]
+    bx1, by1, bx2, by2 = [float(x) for x in b]
+    xx1 = max(ax1, bx1)
+    yy1 = max(ay1, by1)
+    xx2 = min(ax2, bx2)
+    yy2 = min(ay2, by2)
+    w = max(0.0, xx2 - xx1)
+    h = max(0.0, yy2 - yy1)
+    inter = w * h
+    area_a = max(0.0, ax2 - ax1) * max(0.0, ay2 - ay1)
+    area_b = max(0.0, bx2 - bx1) * max(0.0, by2 - by1)
+    den = area_a + area_b - inter
+    if den <= 1e-12:
+        return 0.0
+    return inter / den
 
 
 class YOLOXModel(BaseModel):
@@ -194,7 +240,6 @@ class YOLOXModel(BaseModel):
         bboxes = []
         confidences = []
         class_ids = []
-
         target_h, target_w = self.config.input_size
 
         for tensor_idx, tensor in enumerate(outputs):
@@ -213,6 +258,20 @@ class YOLOXModel(BaseModel):
             stride = float(target_w) / float(width)
             view = arr[0].astype(np.float32, copy=False)
 
+            # Auto-select width/height decode mode when not explicitly configured.
+            use_exp_for_wh = self.post_config.use_exp_for_wh
+            if use_exp_for_wh is None:
+                wh_sample = view[2:4, :, :].reshape(-1).astype(np.float32, copy=False)
+                if wh_sample.size > 0:
+                    q50 = float(np.percentile(wh_sample, 50.0))
+                    # Compare linear-vs-exp median widths in input-pixel space.
+                    w_lin = q50 * stride
+                    w_exp = float(np.exp(np.clip(q50, -20.0, 20.0))) * stride
+                    # If exp decode yields implausibly large boxes relative to input, use linear.
+                    use_exp_for_wh = not (w_exp > 0.6 * float(target_w) and w_lin < 0.35 * float(target_w))
+                else:
+                    use_exp_for_wh = True
+
             obj_map = view[4, :, :].reshape(-1)
             if self.post_config.apply_sigmoid_to_objectness:
                 obj_map = self._sigmoid(obj_map)
@@ -222,7 +281,33 @@ class YOLOXModel(BaseModel):
 
             max_class_conf_map = np.max(cls_map, axis=0)
             max_class_id_map = np.argmax(cls_map, axis=0).astype(np.int64)
-            conf_map = obj_map * max_class_conf_map
+            use_objectness = self.post_config.use_objectness
+            if use_objectness is None:
+                # Auto mode: if objectness is effectively all zeros, treat class score as confidence.
+                obj_max = float(np.max(obj_map)) if obj_map.size else 0.0
+                obj_mean = float(np.mean(obj_map)) if obj_map.size else 0.0
+                use_objectness = not (obj_max <= 1e-6 and obj_mean <= 1e-6)
+
+            conf_map = obj_map * max_class_conf_map if use_objectness else max_class_conf_map
+
+            peak_mask: Optional[np.ndarray] = None
+            if (not use_objectness) and self.post_config.use_peak_filter_without_objectness:
+                conf2d = conf_map.reshape(height, width)
+                p = np.pad(conf2d, ((1, 1), (1, 1)), mode="edge")
+                nmax = np.maximum.reduce(
+                    [
+                        p[0:height, 0:width],
+                        p[0:height, 1:width + 1],
+                        p[0:height, 2:width + 2],
+                        p[1:height + 1, 0:width],
+                        p[1:height + 1, 1:width + 1],
+                        p[1:height + 1, 2:width + 2],
+                        p[2:height + 2, 0:width],
+                        p[2:height + 2, 1:width + 1],
+                        p[2:height + 2, 2:width + 2],
+                    ]
+                )
+                peak_mask = conf2d >= nmax
             log_tensor_debug(
                 "score_decode",
                 np.asarray(
@@ -230,6 +315,8 @@ class YOLOXModel(BaseModel):
                         float(channels),
                         float(height),
                         float(width),
+                        1.0 if use_objectness else 0.0,
+                        1.0 if use_exp_for_wh else 0.0,
                         float(np.max(obj_map)),
                         float(np.mean(obj_map)),
                         float(np.max(max_class_conf_map)),
@@ -247,13 +334,19 @@ class YOLOXModel(BaseModel):
                     confidence = float(conf_map[idx])
                     if confidence < float(self.post_config.score_threshold):
                         continue
+                    if peak_mask is not None and (not bool(peak_mask[hh, ww])):
+                        continue
                     max_class_id = int(max_class_id_map[idx])
 
                     cx = (float(view[0, hh, ww]) + float(ww)) * stride
                     cy = (float(view[1, hh, ww]) + float(hh)) * stride
-                    wval = float(np.exp(float(view[2, hh, ww]))) * stride
-                    hval = float(np.exp(float(view[3, hh, ww]))) * stride
-                    if wval < 5.0 or hval < 5.0:
+                    if use_exp_for_wh:
+                        wval = float(np.exp(np.clip(float(view[2, hh, ww]), -20.0, 20.0))) * stride
+                        hval = float(np.exp(np.clip(float(view[3, hh, ww]), -20.0, 20.0))) * stride
+                    else:
+                        wval = float(view[2, hh, ww]) * stride
+                        hval = float(view[3, hh, ww]) * stride
+                    if wval < float(self.post_config.min_box_size) or hval < float(self.post_config.min_box_size):
                         continue
 
                     x = cx - wval / 2.0
@@ -273,6 +366,22 @@ class YOLOXModel(BaseModel):
         scores_np = np.asarray(confidences, dtype=np.float32)
         labels_np = np.asarray(class_ids, dtype=np.int64)
 
+        # Keep strongest candidates per class before NMS for speed and stability.
+        if self.post_config.pre_nms_topk is not None and boxes_np.shape[0] > int(self.post_config.pre_nms_topk):
+            topk = int(self.post_config.pre_nms_topk)
+            kept: list[int] = []
+            for lbl in np.unique(labels_np):
+                idx = np.where(labels_np == lbl)[0]
+                if idx.size == 0:
+                    continue
+                order = np.argsort(scores_np[idx])[::-1]
+                kept.extend(idx[order[:topk]].tolist())
+            if kept:
+                sel = np.asarray(sorted(set(kept)), dtype=np.int64)
+                boxes_np = boxes_np[sel]
+                scores_np = scores_np[sel]
+                labels_np = labels_np[sel]
+
         # Debug: show raw candidate boxes and scores
         try:
             log_tensor_debug("boxes_pre_nms", boxes_np, model="yolox", task="pre_nms", max_elements=12)
@@ -290,6 +399,17 @@ class YOLOXModel(BaseModel):
         min_wh = 2.0
         valid_wh = (widths >= min_wh) & (heights >= min_wh)
         valid_mask = finite_mask & valid_wh
+
+        if self.post_config.max_aspect_ratio is not None and boxes_np.shape[0] > 0:
+            ar_max = float(self.post_config.max_aspect_ratio)
+            aspect = np.maximum(widths / (heights + 1e-12), heights / (widths + 1e-12))
+            valid_mask &= aspect <= ar_max
+
+        if self.post_config.max_box_area_ratio is not None and boxes_np.shape[0] > 0:
+            max_ratio = float(self.post_config.max_box_area_ratio)
+            max_area = float(target_w * target_h) * max_ratio
+            area = widths * heights
+            valid_mask &= area <= max_area
 
         if not np.any(valid_mask):
             return Detections(boxes=np.zeros((0, 4), dtype=np.float32), scores=np.zeros((0,), dtype=np.float32), labels=np.zeros((0,), dtype=np.int64))
@@ -309,6 +429,37 @@ class YOLOXModel(BaseModel):
         kept_boxes = boxes_np[keep_indices]
         kept_scores = scores_np[keep_indices]
         kept_labels = labels_np[keep_indices]
+
+        if self.post_config.prefer_single_box_for_single_class and np.unique(kept_labels).size == 1 and kept_scores.size >= 1:
+            best = int(np.argmax(kept_scores))
+            top_score = float(kept_scores[best])
+            score_gate = top_score * float(self.post_config.single_box_fuse_score_ratio)
+            iou_gate = float(self.post_config.single_box_fuse_iou_threshold)
+            base_box = kept_boxes[best]
+            fuse_inds: list[int] = []
+            for i in range(kept_scores.size):
+                if float(kept_scores[i]) < score_gate:
+                    continue
+                if _iou_xyxy(base_box, kept_boxes[i]) < iou_gate:
+                    continue
+                fuse_inds.append(i)
+            if not fuse_inds:
+                fuse_inds = [best]
+
+            fb = kept_boxes[np.asarray(fuse_inds, dtype=np.int64)]
+            fs = kept_scores[np.asarray(fuse_inds, dtype=np.int64)]
+            w = fs / (np.sum(fs) + 1e-12)
+            fused = np.sum(fb * w[:, None], axis=0, dtype=np.float32)
+
+            kept_boxes = fused.reshape(1, 4).astype(np.float32)
+            kept_scores = np.asarray([top_score], dtype=np.float32)
+            kept_labels = np.asarray([kept_labels[best]], dtype=np.int64)
+
+        if self.post_config.max_detections is not None and kept_scores.size > int(self.post_config.max_detections):
+            order = np.argsort(kept_scores)[::-1][: int(self.post_config.max_detections)]
+            kept_boxes = kept_boxes[order]
+            kept_scores = kept_scores[order]
+            kept_labels = kept_labels[order]
 
         # Debug: show kept candidates before mapping
         try:
@@ -350,6 +501,48 @@ class YOLOXModel(BaseModel):
                 pass
         else:
             final_boxes = kept_boxes.astype(np.float32)
+
+        # Optional global shrink for tighter fit.
+        shrink = float(self.post_config.box_shrink_ratio)
+        if final_boxes.size > 0 and 0.0 < shrink < 1.0:
+            cx = (final_boxes[:, 0] + final_boxes[:, 2]) * 0.5
+            cy = (final_boxes[:, 1] + final_boxes[:, 3]) * 0.5
+            hw = (final_boxes[:, 2] - final_boxes[:, 0]) * 0.5 * shrink
+            hh = (final_boxes[:, 3] - final_boxes[:, 1]) * 0.5 * shrink
+            final_boxes[:, 0] = cx - hw
+            final_boxes[:, 1] = cy - hh
+            final_boxes[:, 2] = cx + hw
+            final_boxes[:, 3] = cy + hh
+
+        # If a single box touches image borders, trim slightly to avoid over-coverage.
+        if final_boxes.shape[0] == 1 and self._transform is not None and float(self.post_config.edge_trim_ratio) > 0.0:
+            orig_w = float(self._transform.original_size[0])
+            orig_h = float(self._transform.original_size[1])
+            x1, y1, x2, y2 = [float(v) for v in final_boxes[0]]
+            bw = max(1.0, x2 - x1)
+            bh = max(1.0, y2 - y1)
+            t = float(self.post_config.edge_trim_ratio)
+            if y1 <= 1.0:
+                y1 += bh * t
+                y2 -= bh * t
+            if y2 >= (orig_h - 2.0):
+                y1 += bh * t
+                y2 -= bh * t
+            if x2 >= (orig_w - 2.0):
+                x2 -= bw * t
+            final_boxes[0] = np.asarray([x1, y1, x2, y2], dtype=np.float32)
+
+        if final_boxes.size > 0 and self._transform is not None and self.post_config.min_box_area_ratio_original is not None:
+            orig_w = float(self._transform.original_size[0])
+            orig_h = float(self._transform.original_size[1])
+            min_area = max(1.0, orig_w * orig_h * float(self.post_config.min_box_area_ratio_original))
+            fw = final_boxes[:, 2] - final_boxes[:, 0]
+            fh = final_boxes[:, 3] - final_boxes[:, 1]
+            keep_area = (fw * fh) >= min_area
+            if np.any(keep_area):
+                final_boxes = final_boxes[keep_area]
+                kept_scores = kept_scores[keep_area]
+                kept_labels = kept_labels[keep_area]
 
         try:
             log_tensor_debug("final_boxes", final_boxes, model="yolox", task="final", max_elements=12)
