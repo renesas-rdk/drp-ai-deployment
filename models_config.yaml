@@ -4,9 +4,15 @@ models:
     names:
       0: hand
 
-  # YOLOv8 models
+  # YOLOv8 Detection models
   yolov8_rps:
     names:
       0: paper
       1: rock
       2: scissor
+
+  # YOLOv8 OBB models
+  yolov8n_obb_soft_objects:
+    names:
+      0: egg
+      1: coke

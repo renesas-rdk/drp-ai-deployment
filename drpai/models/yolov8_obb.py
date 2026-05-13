@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from typing import Any, Optional, Tuple
 
 import math
+import os
+import sys
 import numpy as np
 import cv2
 
@@ -21,7 +23,8 @@ class YOLOv8OBBPreprocessConfig(YOLOv8PreprocessConfig):
 
 @dataclass
 class YOLOv8OBBPostprocessConfig(YOLOv8PostprocessConfig):
-    pass
+    strict_output_schema: bool = True
+    require_angle_head: bool = False
 
 
 class YOLOv8OBBModel(BaseModel):
@@ -125,6 +128,14 @@ class YOLOv8OBBModel(BaseModel):
             return x, y
         return map_coordinates_to_original(x, y, self._transform)
 
+    @staticmethod
+    def _sigmoid(values: np.ndarray) -> np.ndarray:
+        if values.size == 0:
+            return values.astype(np.float32, copy=False)
+        v = values.astype(np.float32, copy=False)
+        v = np.clip(v, -50.0, 50.0)
+        return 1.0 / (1.0 + np.exp(-v))
+
     def _postprocess_dfl_predictions_obb(self, prediction_tensors: list[Any], dfl_tensors: list[Any], angles_tensors: list[Any]):
         # Similar to parent but also process angle tensors and include them in the final buffer
         if len(prediction_tensors) != len(dfl_tensors):
@@ -159,7 +170,7 @@ class YOLOv8OBBModel(BaseModel):
 
             # Angle processing: expect ang shape (H, W)
             ang_flat = ang.reshape(-1)
-            ang_sig = 1.0 / (1.0 + np.exp(-ang_flat))
+            ang_sig = self._sigmoid(ang_flat)
             angle_rad = (ang_sig - 0.25) * math.pi
             angle_sin = np.sin(angle_rad)
             angle_cos = np.cos(angle_rad)
@@ -222,85 +233,272 @@ class YOLOv8OBBModel(BaseModel):
 
         return dfl_all_out.astype(np.float32), sigmoid_all_out.astype(np.float32), angle_all_out.astype(np.float32)
 
-    def postprocess(self, model_output: Any) -> OBBDetections:
-        if not isinstance(model_output, (list, tuple)):
-            raise ValueError("YOLOv8 OBB expects list/tuple outputs with 9 tensors (pred,dfl)x3 + anglex3")
-        if len(model_output) != 9:
-            raise ValueError(f"YOLOv8 OBB expects exactly 9 output tensors, got {len(model_output)}")
+    def _expected_num_classes(self) -> int:
+        label_map = getattr(self, "label_map", None)
+        if isinstance(label_map, dict):
+            return len(label_map)
+        if isinstance(self.model_metadata, dict):
+            lm = self.model_metadata.get("label_map")
+            if isinstance(lm, dict):
+                return len(lm)
+        return 0
 
-        prediction_tensors = []
-        dfl_tensors = []
-        angles_tensors = []
+    @staticmethod
+    def _schema_probe_enabled() -> bool:
+        v = str(os.environ.get("DEBUG", "")).strip().lower()
+        if v in ("1", "true", "yes", "on"):
+            return True
+        for a in sys.argv[1:]:
+            if "=" in a:
+                k, val = a.split("=", 1)
+                if k.upper() == "DEBUG" and str(val).strip().lower() in ("1", "true", "yes", "on"):
+                    return True
+        return False
 
-        # first 6 entries are alternating pred/dfl
-        for i, t in enumerate(model_output[:-3]):
+    @staticmethod
+    def _schema_probe_line(index: int, role: str, c: int, h: int, w: int) -> None:
+        print(f"drpai.debug:yolov8_obb:schema:output[{index}] role={role} c={c} h={h} w={w} hw=({h},{w})")
+
+    @staticmethod
+    def _empty_obb() -> OBBDetections:
+        return OBBDetections(
+            centers=np.zeros((0, 2), dtype=np.float32),
+            sizes=np.zeros((0, 2), dtype=np.float32),
+            angles=np.zeros((0,), dtype=np.float32),
+            scores=np.zeros((0,), dtype=np.float32),
+            labels=np.zeros((0,), dtype=np.int64),
+        )
+
+    def _normalize_model_output(self, model_output: Any) -> list[np.ndarray]:
+        if isinstance(model_output, (list, tuple)):
+            return [np.asarray(x) for x in model_output]
+        try:
+            arr = np.asarray(model_output)
+        except Exception as e:
+            raise ValueError(f"YOLOv8 OBB unsupported output type: {type(model_output)}") from e
+        return [arr]
+
+    def _try_decode_flat_output(self, outputs: list[np.ndarray]) -> tuple[Optional[np.ndarray], Optional[int]]:
+        expected_nc = self._expected_num_classes()
+        probe_enabled = self._schema_probe_enabled()
+
+        for i, arr0 in enumerate(outputs):
+            arr = arr0
+            if arr.ndim == 3 and arr.shape[0] == 1:
+                arr = arr[0]
+            if arr.ndim != 2:
+                continue
+
+            c0, c1 = int(arr.shape[0]), int(arr.shape[1])
+            candidate: Optional[np.ndarray] = None
+
+            if expected_nc > 0:
+                expected_ch = expected_nc + 5
+                if c0 == expected_ch:
+                    candidate = arr
+                elif c1 == expected_ch:
+                    candidate = arr.T
+            else:
+                if c0 >= 6 and c1 > c0:
+                    candidate = arr
+                elif c1 >= 6 and c0 > c1:
+                    candidate = arr.T
+
+            if candidate is None:
+                continue
+
+            ch = int(candidate.shape[0])
+            nc = ch - 5
+            if nc <= 0:
+                continue
+            if bool(getattr(self.post_config, "strict_output_schema", True)) and expected_nc > 0 and nc != expected_nc:
+                raise ValueError(
+                    f"Flat OBB output class count mismatch: got {nc}, expected {expected_nc}. "
+                    f"flat_shape={tuple(arr.shape)}"
+                )
+
+            if probe_enabled:
+                print(
+                    "drpai.debug:yolov8_obb:schema:"
+                    f"output[{i}] role=flat_obb c={ch} n={int(candidate.shape[1])} shape={tuple(arr.shape)}"
+                )
+
+            preds = candidate.T.astype(np.float32, copy=False)  # (N, nc+5)
+            log_tensor_debug(
+                "obb_phase_flat_collect",
+                np.asarray([preds.shape[0], nc], dtype=np.float32),
+                model="yolov8_obb",
+                task="postprocess",
+                max_elements=2,
+            )
+            return preds, nc
+
+        return None, None
+
+    def _collect_and_validate_outputs(
+        self, model_output: list[Any] | tuple[Any, ...]
+    ) -> tuple[list[np.ndarray], list[np.ndarray], list[np.ndarray], int]:
+        pred_by_hw: dict[tuple[int, int], np.ndarray] = {}
+        dfl_by_hw: dict[tuple[int, int], np.ndarray] = {}
+        angle_by_hw: dict[tuple[int, int], np.ndarray] = {}
+        probe_enabled = self._schema_probe_enabled()
+
+        expected_nc = self._expected_num_classes()
+
+        for i, t in enumerate(model_output):
             arr = np.asarray(t)
             if arr.ndim != 4 or arr.shape[0] != 1:
                 raise ValueError(f"YOLOv8 OBB output[{i}] must have shape [1,C,H,W], got {arr.shape}")
-            if i % 2 == 0:
-                log_tensor_debug("prediction_tensor", arr, model="yolov8_obb", task="prediction", max_elements=12)
-                prediction_tensors.append(arr)
-            else:
-                if int(arr.shape[1]) != 4 * REG_MAX:
-                    raise ValueError(f"YOLOv8 OBB DFL output[{i}] expected channel {4 * REG_MAX}, got {arr.shape[1]}")
-                log_tensor_debug("dfl_tensor", arr, model="yolov8_obb", task="dfl", max_elements=12)
-                dfl_tensors.append(arr)
 
-        # last 3 are angles
-        angles_tensors = []
-        for idx, x in enumerate(model_output[-3:]):
-            arr = np.asarray(x)
-            if arr.ndim != 4 or arr.shape[0] != 1 or arr.shape[1] != 1:
-                raise ValueError(f"YOLOv8 OBB angle output[{idx}] must have shape [1,1,H,W], got {arr.shape}")
-            try:
-                log_tensor_debug(f"angle_tensor_{idx}", arr, model="yolov8_obb", task="angle", max_elements=12)
-            except Exception:
-                pass
-            angles_tensors.append(arr)
+            c, h, w = int(arr.shape[1]), int(arr.shape[2]), int(arr.shape[3])
+            hw = (h, w)
+            if c == 4 * REG_MAX:
+                if probe_enabled:
+                    self._schema_probe_line(i, "dfl", c, h, w)
+                if hw in dfl_by_hw:
+                    raise ValueError(f"Duplicate DFL tensor for feature size {hw}")
+                dfl_by_hw[hw] = arr
+            elif c == 1:
+                if probe_enabled:
+                    self._schema_probe_line(i, "angle", c, h, w)
+                if hw in angle_by_hw:
+                    raise ValueError(f"Duplicate angle tensor for feature size {hw}")
+                angle_by_hw[hw] = arr
+            else:
+                if probe_enabled:
+                    self._schema_probe_line(i, "prediction", c, h, w)
+                if hw in pred_by_hw:
+                    raise ValueError(f"Duplicate prediction tensor for feature size {hw}")
+                pred_by_hw[hw] = arr
+
+        common_hw = sorted(set(pred_by_hw) & set(dfl_by_hw), reverse=True)
+        if not common_hw:
+            raise ValueError(
+                "Failed to match prediction and DFL tensors by feature-map size. "
+                f"pred={sorted(pred_by_hw)}, dfl={sorted(dfl_by_hw)}"
+            )
+
+        if bool(getattr(self.post_config, "require_angle_head", True)):
+            common_hw = [hw for hw in common_hw if hw in angle_by_hw]
+            if not common_hw:
+                raise ValueError(
+                    "Angle head is required but no matching angle tensor was found for prediction/DFL scales. "
+                    f"pred={sorted(pred_by_hw)}, dfl={sorted(dfl_by_hw)}, angle={sorted(angle_by_hw)}"
+                )
+            missing = sorted(set(pred_by_hw) - set(angle_by_hw))
+            if missing:
+                raise ValueError(f"Angle tensor missing for feature sizes: {missing}")
+        else:
+            for hw in common_hw:
+                if hw not in angle_by_hw:
+                    angle_by_hw[hw] = np.zeros((1, 1, hw[0], hw[1]), dtype=pred_by_hw[hw].dtype)
+
+        strict_schema = bool(getattr(self.post_config, "strict_output_schema", True))
+        if strict_schema and expected_nc > 0:
+            for hw in common_hw:
+                nc = int(pred_by_hw[hw].shape[1])
+                if nc != expected_nc:
+                    raise ValueError(
+                        f"Prediction class channel mismatch at {hw}: got {nc}, expected {expected_nc}. "
+                        "Please verify model export and label_map configuration."
+                    )
+
+        prediction_tensors = [pred_by_hw[hw] for hw in common_hw]
+        dfl_tensors = [dfl_by_hw[hw] for hw in common_hw]
+        angles_tensors = [angle_by_hw[hw] for hw in common_hw]
+        if not prediction_tensors:
+            raise ValueError("No prediction tensors available after schema validation.")
+
+        num_classes = int(prediction_tensors[0].shape[1])
+        for i, pred in enumerate(prediction_tensors):
+            if int(pred.shape[1]) != num_classes:
+                raise ValueError(f"Inconsistent prediction class channels across scales at index {i}: {pred.shape}")
+        for i, dfl in enumerate(dfl_tensors):
+            if int(dfl.shape[1]) != 4 * REG_MAX:
+                raise ValueError(
+                    f"DFL tensor at index {i} has invalid channels {int(dfl.shape[1])}; expected {4 * REG_MAX}"
+                )
+        for i, ang in enumerate(angles_tensors):
+            if int(ang.shape[1]) != 1:
+                raise ValueError(f"Angle tensor at index {i} must have one channel, got {int(ang.shape[1])}")
+
         log_tensor_debug(
-            "tensor_split_counts",
-            np.asarray([len(prediction_tensors), len(dfl_tensors), len(angles_tensors)], dtype=np.float32),
+            "obb_phase_collect",
+            np.asarray([len(common_hw), num_classes], dtype=np.float32),
             model="yolov8_obb",
             task="postprocess",
-            max_elements=3,
+            max_elements=2,
         )
+        return prediction_tensors, dfl_tensors, angles_tensors, num_classes
 
-        dfl_all_out, sigmoid_all_out, angle_all_out = self._postprocess_dfl_predictions_obb(prediction_tensors, dfl_tensors, angles_tensors)
+    def _score_and_threshold(
+        self, class_scores: np.ndarray, pred_class: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
+        max_pred = class_scores[np.arange(class_scores.shape[0]), pred_class]
 
-        # Build predictions matrix: dfl(4) + classes + angle(1) -> (num_grid, num_classes+5)
-        preds = np.vstack([dfl_all_out, sigmoid_all_out, angle_all_out.reshape(1, -1)]).T
+        if self._dfl_mode() == 0:
+            probabilities = max_pred.astype(np.float32, copy=False)
+            keep_idx = np.where(probabilities > float(self.post_config.score_threshold))[0]
+        elif self._dfl_mode() == 1:
+            probabilities = self._sigmoid(max_pred.astype(np.float32, copy=False))
+            keep_idx = np.where(probabilities > float(self.post_config.score_threshold))[0]
+        else:
+            max_pred_f = max_pred.astype(np.float32, copy=False)
+            use_prob_domain = False
+            if getattr(self.post_config, "auto_detect_score_domain", True) and max_pred_f.size > 0:
+                smin = float(np.min(max_pred_f))
+                smax = float(np.max(max_pred_f))
+                use_prob_domain = (smin >= 0.0) and (smax <= 1.0)
+
+            if use_prob_domain:
+                probabilities = max_pred_f
+                keep_idx = np.where(probabilities > float(self.post_config.score_threshold))[0]
+            else:
+                th = float(self.post_config.score_threshold)
+                if th <= 0.0:
+                    th_logit = -np.finfo(np.float32).max
+                elif th >= 1.0:
+                    th_logit = np.finfo(np.float32).max
+                else:
+                    th_logit = np.log(th / (1.0 - th))
+                keep_idx = np.where(max_pred_f > th_logit)[0]
+                probabilities = self._sigmoid(max_pred_f)
+
+        log_tensor_debug(
+            "obb_phase_score",
+            np.asarray([class_scores.shape[0], keep_idx.size], dtype=np.float32),
+            model="yolov8_obb",
+            task="postprocess",
+            max_elements=2,
+        )
+        return probabilities.astype(np.float32, copy=False), keep_idx
+
+    def postprocess(self, model_output: Any) -> OBBDetections:
+        outputs = self._normalize_model_output(model_output)
+
+        preds, num_classes = self._try_decode_flat_output(outputs)
+        if preds is None or num_classes is None:
+            prediction_tensors, dfl_tensors, angles_tensors, num_classes = self._collect_and_validate_outputs(outputs)
+            dfl_all_out, sigmoid_all_out, angle_all_out = self._postprocess_dfl_predictions_obb(
+                prediction_tensors, dfl_tensors, angles_tensors
+            )
+            # Build predictions matrix: dfl(4) + classes + angle(1) -> (num_grid, num_classes+5)
+            preds = np.vstack([dfl_all_out, sigmoid_all_out, angle_all_out.reshape(1, -1)]).T
+            if int(sigmoid_all_out.shape[0]) != int(num_classes):
+                raise ValueError(
+                    f"Decoded class count mismatch: expected {num_classes}, got {int(sigmoid_all_out.shape[0])}"
+                )
         num_grid_points = preds.shape[0]
-        num_classes = sigmoid_all_out.shape[0]
+        if num_grid_points == 0:
+            return self._empty_obb()
 
         class_scores = preds[:, 4 : 4 + num_classes]
 
-        if self._dfl_mode() == 0:
-            class_probs = class_scores
-            pred_class = np.argmax(class_probs, axis=1)
-            max_pred = class_probs[np.arange(num_grid_points), pred_class]
-            probabilities = max_pred
-            mask = probabilities > self.post_config.score_threshold
-        elif self._dfl_mode() == 1:
-            pred_class = np.argmax(class_scores, axis=1)
-            max_pred = class_scores[np.arange(num_grid_points), pred_class]
-            probabilities = 1.0 / (1.0 + np.exp(-max_pred))
-            mask = probabilities > self.post_config.score_threshold
-        else:
-            pred_class = np.argmax(class_scores, axis=1)
-            max_pred = class_scores[np.arange(num_grid_points), pred_class]
-            th = self.post_config.score_threshold
-            if th <= 0:
-                th_logit = -np.finfo(np.float32).max
-            elif th >= 1:
-                th_logit = np.finfo(np.float32).max
-            else:
-                th_logit = np.log(th / (1.0 - th))
-            mask = max_pred > th_logit
-            probabilities = 1.0 / (1.0 + np.exp(-max_pred))
+        pred_class = np.argmax(class_scores, axis=1)
+        probabilities, keep_idx = self._score_and_threshold(class_scores, pred_class)
 
-        keep_idx = np.where(mask)[0]
         if keep_idx.size == 0:
-            return OBBDetections(centers=np.zeros((0, 2), dtype=np.float32), sizes=np.zeros((0, 2), dtype=np.float32), angles=np.zeros((0,), dtype=np.float32), scores=np.zeros((0,), dtype=np.float32), labels=np.zeros((0,), dtype=np.int64))
+            return self._empty_obb()
 
         centers_x = preds[keep_idx, 0]
         centers_y = preds[keep_idx, 1]
@@ -350,7 +548,7 @@ class YOLOv8OBBModel(BaseModel):
                 final_keep.append(int(idxs[int(loc)]))
 
         if len(final_keep) == 0:
-            return OBBDetections(centers=np.zeros((0, 2), dtype=np.float32), sizes=np.zeros((0, 2), dtype=np.float32), angles=np.zeros((0,), dtype=np.float32), scores=np.zeros((0,), dtype=np.float32), labels=np.zeros((0,), dtype=np.int64))
+            return self._empty_obb()
 
         final_keep = np.array(final_keep, dtype=np.int64)
 
