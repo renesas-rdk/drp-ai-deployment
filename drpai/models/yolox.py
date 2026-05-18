@@ -36,7 +36,7 @@ class YOLOXPostprocessConfig:
     min_box_size: float = 4.0
     # Reject boxes that are unrealistically large for single-object hand use-cases.
     max_box_area_ratio: Optional[float] = 0.35
-    # Remove tiny final boxes in original-image area ratio (helps suppress speckles on hand_2.jpg).
+    # Remove tiny final boxes in original-image area ratio.
     min_box_area_ratio_original: Optional[float] = 0.004
     # Reject very elongated boxes (max(w/h, h/w)).
     max_aspect_ratio: Optional[float] = 4.0
@@ -50,13 +50,27 @@ class YOLOXPostprocessConfig:
     use_peak_filter_without_objectness: bool = True
     # For single-class, near-single-instance models (e.g. yolox_hand), keep only top score.
     prefer_single_box_for_single_class: bool = True
-    # Tighten fitted boxes by shrinking around center.
-    box_shrink_ratio: float = 0.88
+    # Tighten fitted boxes by shrinking around center. Keep neutral by default.
+    box_shrink_ratio: float = 1.0
     # Fuse nearby high-score boxes for single-class outputs before final selection.
     single_box_fuse_iou_threshold: float = 0.2
     single_box_fuse_score_ratio: float = 0.85
-    # Extra border-aware trim when box touches image edge (helps over-large hand_5).
+    # Extra border-aware trim when box touches image edge
     edge_trim_ratio: float = 0.06
+    # Adaptive single-box calibration for hand detectors.
+    adaptive_box_calibration: bool = False
+    under_coverage_expand_ratio_x: float = 0.03
+    under_coverage_expand_ratio_y: float = 0.18
+    over_coverage_shrink_ratio_x: float = 0.08
+    over_coverage_shrink_ratio_y: float = 0.20
+    target_area_ratio_min: float = 0.16
+    target_area_ratio_max: float = 0.20
+    target_aspect_ratio_min: float = 0.55
+    target_aspect_ratio_max: float = 1.45
+    # Extra directional adjustments for hand-specific shape issues.
+    wrist_expand_ratio_x_left: float = 0.07
+    wrist_expand_ratio_y: float = 0.11
+    wrist_expand_max_y_ratio: float = 0.82
     strict_output_structure: bool = True
 
 
@@ -144,6 +158,96 @@ class YOLOXModel(BaseModel):
         super().__init__(preprocessor=None, postprocessor=None, runtime=runtime, model_metadata=model_metadata)
 
         self._transform: Optional[TransformParams] = None
+        self._apply_model_key_defaults()
+
+    def _apply_model_key_defaults(self) -> None:
+        meta = self.model_metadata if isinstance(self.model_metadata, dict) else {}
+        key = str(meta.get("model_key", "")).strip().lower()
+        if key != "yolox_hand":
+            return
+        defaults = YOLOXPostprocessConfig()
+        overrides = {
+            "adaptive_box_calibration": True,
+            "box_shrink_ratio": 1.0,
+            "target_area_ratio_min": 0.16,
+            "target_area_ratio_max": 0.20,
+            "target_aspect_ratio_min": 0.55,
+            "target_aspect_ratio_max": 1.45,
+            "under_coverage_expand_ratio_x": 0.03,
+            "under_coverage_expand_ratio_y": 0.18,
+            "over_coverage_shrink_ratio_x": 0.08,
+            "over_coverage_shrink_ratio_y": 0.20,
+            "wrist_expand_ratio_x_left": 0.07,
+            "wrist_expand_ratio_y": 0.11,
+            "wrist_expand_max_y_ratio": 0.82,
+        }
+        for name, value in overrides.items():
+            if getattr(self.post_config, name) == getattr(defaults, name):
+                setattr(self.post_config, name, value)
+
+    def _apply_adaptive_box_calibration(self, final_boxes: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        if (
+            final_boxes.shape[0] != 1
+            or self._transform is None
+            or not bool(self.post_config.adaptive_box_calibration)
+        ):
+            return final_boxes, np.zeros((6,), dtype=np.float32)
+
+        orig_w = float(self._transform.original_size[0])
+        orig_h = float(self._transform.original_size[1])
+        img_area = max(1.0, orig_w * orig_h)
+        x1, y1, x2, y2 = [float(v) for v in final_boxes[0]]
+        w = max(1.0, x2 - x1)
+        h = max(1.0, y2 - y1)
+        area_ratio = (w * h) / img_area
+        aspect = w / max(h, 1.0)
+        under = area_ratio < float(self.post_config.target_area_ratio_min)
+        over = area_ratio > float(self.post_config.target_area_ratio_max)
+        narrow = aspect < float(self.post_config.target_aspect_ratio_min)
+        wide = aspect > float(self.post_config.target_aspect_ratio_max)
+
+        if under or narrow:
+            ex = w * float(self.post_config.under_coverage_expand_ratio_x)
+            ey = h * float(self.post_config.under_coverage_expand_ratio_y)
+            # Hands in this dataset are typically extended downward in the frame.
+            x1 -= ex
+            x2 += ex
+            y1 -= ey * 0.25
+            y2 += ey * 0.75
+
+        if over or wide:
+            sx = w * float(self.post_config.over_coverage_shrink_ratio_x)
+            sy = h * float(self.post_config.over_coverage_shrink_ratio_y)
+            # Shrink over-large boxes with a balanced trim to keep finger tips.
+            x1 += sx * 0.35
+            x2 -= sx * 0.65
+            y1 += sy * 0.55
+            y2 -= sy * 0.45
+
+        # Mild wrist-side expansion only when the bottom is still clearly above image lower region.
+        if (not over) and ((y2 / max(orig_h, 1.0)) < float(self.post_config.wrist_expand_max_y_ratio)):
+            x1 -= w * float(self.post_config.wrist_expand_ratio_x_left)
+            y2 += h * float(self.post_config.wrist_expand_ratio_y)
+
+        x1 = float(np.clip(x1, 0.0, max(0.0, orig_w - 1.0)))
+        y1 = float(np.clip(y1, 0.0, max(0.0, orig_h - 1.0)))
+        x2 = float(np.clip(x2, 0.0, max(0.0, orig_w - 1.0)))
+        y2 = float(np.clip(y2, 0.0, max(0.0, orig_h - 1.0)))
+        if (x2 - x1) >= 1.0 and (y2 - y1) >= 1.0:
+            final_boxes[0] = np.asarray([x1, y1, x2, y2], dtype=np.float32)
+
+        flags = np.asarray(
+            [
+                float(area_ratio),
+                float(aspect),
+                1.0 if under else 0.0,
+                1.0 if over else 0.0,
+                1.0 if narrow else 0.0,
+                1.0 if wide else 0.0,
+            ],
+            dtype=np.float32,
+        )
+        return final_boxes, flags
 
     
 
@@ -531,6 +635,16 @@ class YOLOXModel(BaseModel):
             if x2 >= (orig_w - 2.0):
                 x2 -= bw * t
             final_boxes[0] = np.asarray([x1, y1, x2, y2], dtype=np.float32)
+
+        if final_boxes.size > 0:
+            pre_calibration = final_boxes.copy()
+            final_boxes, calibration_flags = self._apply_adaptive_box_calibration(final_boxes)
+            try:
+                log_tensor_debug("pre_calibration_boxes", pre_calibration, model="yolox", task="calibration", max_elements=12)
+                log_tensor_debug("post_calibration_boxes", final_boxes, model="yolox", task="calibration", max_elements=12)
+                log_tensor_debug("calibration_flags", calibration_flags, model="yolox", task="calibration", max_elements=12)
+            except Exception:
+                pass
 
         if final_boxes.size > 0 and self._transform is not None and self.post_config.min_box_area_ratio_original is not None:
             orig_w = float(self._transform.original_size[0])

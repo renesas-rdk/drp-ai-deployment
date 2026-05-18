@@ -68,13 +68,15 @@ def _run_model(
     image_path: str,
     *,
     label_map: Optional[dict[int, str]] = None,
+    model_key: Optional[str] = None,
 ) -> None:
     """Create the model by name, attach the default runtime and run inference on the provided image.
 
     The image (JPEG/PNG) path is provided by the CLI and will be loaded and
     converted to an HxWx3 uint8 numpy array before preprocessing.
     """
-    model = ModelRegistry.create(name)
+    model_metadata = {"model_key": model_key} if model_key else None
+    model = ModelRegistry.create(name, model_metadata=model_metadata)
     if label_map:
         model.label_map = dict(label_map)
         if getattr(model, "model_metadata", None) is None:
@@ -155,6 +157,7 @@ def main(argv: Optional[list[str]] = None) -> None:
         resolved_model_path,
         args.image,
         label_map=resolved_label_map,
+        model_key=args.model_key,
     )
 
 
