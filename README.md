@@ -2,58 +2,71 @@
 
 This repository provides the DRP-AI Python API implementation and a sample application for deploying AI models using DRP-AI and TVM.
 
-Supported DRP-AI Python models:
+Supported built-in model implementations:
 
 - YOLOv8 Detect
 - YOLOv8 OBB
 - YOLOX
-- MediaPipe
+- MediaPipe Hand Landmark
 - HRNetV2
 
 ## 1. Folder structure
 
 ```bash
-├── drp-ai-deployment
-│   ├── demo_app.py                       <---- Main application
-│   ├── drpai/                            <---- DRP-AI Development Solution
-│   │   ├── __init__.py
-│   │   ├── drp_model.py
-│   │   ├── model_registry.py
-│   │   ├── models/
-│   │   │   ├── __init__.py
-│   │   │   ├── hrnetv2.py
-│   │   │   ├── mediapipe.py
-│   │   │   ├── yolov8_detect.py
-│   │   │   ├── yolov8_obb.py
-│   │   │   └── yolox.py
-│   │   ├── runtime.py
-│   │   └── types.py
-│   └── README.md                         <--- This document
-├── test_image/                           <--- Self-prepare test image
-├── mera-2.5.1-cp38-cp38-linux_aarch64.whl                      <--- Wheel python package
-├── mera2_runtime-2.5.1-cp38-cp38-linux_aarch64.whl             <--- Wheel python package
-├── tvm-0.7.0.dev1602+g7c46cf6dc-cp38-cp38-linux_aarch64.whl    <--- Wheel python package
-├── hrnetv2_hands_fhd_crop/               <--- Self-prepare AI model compile (HRNetV2)
-├── mp_handlandmark_fhd_crop/             <--- Self-prepare AI model compile (MediaPipe)
-├── yolov8n_onnx/                         <--- Self-prepare AI model compile (YOLOv8)
-└── yolox_s_onnx/                         <--- Self-prepare AI model compile (YOLOX)
+drp-ai-deployment/
+├── drpai/                            <--- DRP-AI Python framework
+│   ├── __init__.py
+│   ├── debug.py
+│   ├── drp_model.py
+│   ├── model_registry.py
+│   ├── ops.py
+│   ├── preprocess.py
+│   ├── regression.py
+│   ├── runtime.py
+│   ├── types.py
+│   ├── utils.py
+│   └── models/
+│       ├── __init__.py
+│       ├── hrnetv2.py
+│       ├── mediapipe.py
+│       ├── yolov8_detect.py
+│       ├── yolov8_obb.py
+│       └── yolox.py
+├── demo_app.py                       <--- Demo application
+├── model_config_loader.py            <--- YAML model-config loader
+├── models_config.yaml                <--- Label-map/override profiles by model_key
+├── utility.py                        <--- Visualization helper
+└── README.md                         <--- This document
 ```
 
-**Notes**
+**Required files/folders outside this repository**
+
+```bash
+├── drp-ai-deployment/                    <--- This repository
+├── test_image/                           <--- Input test images
+├── mera-2.5.1-cp312-cp312-linux_aarch64.whl                      <--- Python wheel
+├── mera2_runtime-2.5.1-cp312-cp312-linux_aarch64.whl             <--- Python wheel
+├── tvm-0.7.0.dev1600+g638371a9c-cp312-cp312-linux_aarch64.whl    <--- Python wheel
+├── hrnetv2_hands_fhd_crop/               <--- Compiled model folder (HRNetV2)
+├── mp_handlandmark_fhd_crop/             <--- Compiled model folder (MediaPipe)
+├── yolov8_rps/                           <--- Compiled model folder (YOLOv8 Detect)
+├── yolov8n_obb_soft_objects/             <--- Compiled model folder (YOLOv8 OBB)
+└── yolox_hand_fhd_crop/                  <--- Compiled model folder (YOLOX)
+```
 
 - Wheel packages for the Python runtime and TVM (whl files) are available from the Renesas repository:
   https://github.com/renesas-rz/rzv_drp-ai_tvm/tree/main/apps/python
-- Compile AI models for the target runtime ahead of deployment (e.g. `hrnetv2_hands_fhd_crop`, `yolov8n_onnx`).
+- Compile AI models for the target runtime before deployment (for example: `hrnetv2_hands_fhd_crop`, `yolov8_rps`).
 
 ## 2. pyenv setup (RZV2H-RDK board)
 
-TVM and the provided wheel packages are built for Python 3.8, while Ubuntu 24.04 uses Python 3.12 by default. We recommend using `pyenv` to install and manage Python 3.8 on the board.
+On Ubuntu/Debian, based on PEP 668, the system Python environment is protected from direct `pip` installations to avoid breaking OS packages. It is recommended to use a virtual environment for installing Python packages.qqq
 
-If you already have Python 3.8 and `pyenv` installed, activate the environment:
+If you already have Python 3.12 and `pyenv` installed, activate the environment:
 
 ```bash
 source ~/.bashrc
-pyenv local 3.8.18
+pyenv local 3.12.3
 python -m venv .venv
 source .venv/bin/activate
 ```
@@ -93,15 +106,13 @@ source ~/.bashrc
 3. Install Python 3.8:
 
 ```bash
-pyenv install 3.8.18
+pyenv install 3.12.3
 ```
 
 4. Use Python 3.8 for a project:
 
 ```bash
-mkdir myproject
-cd myproject
-pyenv local 3.8.18
+pyenv local 3.12.3
 ```
 
 5. Create and activate a virtual environment:
@@ -110,11 +121,11 @@ pyenv local 3.8.18
 python -m venv .venv
 source .venv/bin/activate
 python --version
-python3 -m pip install *.whl
-pip install opencv-python
+python3 -m pip install ../*.whl
+pip install opencv-python==4.10.0.84
 ```
 
-This keeps Python 3.8 isolated from the system Python.
+This keeps Python 3.12 isolated from the system OS package.
 
 ## 3. AI Model demo app
 
@@ -122,15 +133,20 @@ The `demo_app.py` script demonstrates how to use the DRP-AI Python API. It suppo
 
 Common arguments:
 
-- `--model` : Registered model name (e.g. `hrnetv2`, `yolov8`)
-- `--model_path` : Path to the model's compiled deployment folder
-- `--image` : Path to the verification image
+- `--model` (required): Registered model name. Valid values: `hrnetv2`, `mediapipe`, `yolov8_detect`, `yolov8_obb`, `yolox`
+- `--model_path` (required): Path to the compiled model deployment folder
+- `--image` (required): Path to the input image (`jpg`/`png`)
+- `--model_key` (optional): Key in `models_config.yaml` for label names and preprocess/postprocess overrides
+- `--models_config` (optional): Custom path to a models config YAML file (default: `drp-ai-deployment/models_config.yaml`)
 
-Note: To enabled debug mode, using flag `DEBUG=1` in arugment to display more information about the inference result.
+Debug mode:
+- Enable detailed tensor/debug logs by setting `DEBUG=1`.
+- You can pass it as an environment variable (`DEBUG=1 python3 demo_app.py ...`) or as a CLI token (`python3 demo_app.py ... DEBUG=1`).
 
 ### 3.1 MediaPipe model
 
 ```bash
+python3 demo_app.py --model mediapipe --model_path ../mp_handlandmark_fhd_crop --image ../test_image/hand_2.jpg
 python3 demo_app.py --model mediapipe --model_path ../mp_handlandmark_fhd_crop --image ../test_image/hand_5.png
 ```
 
@@ -138,22 +154,25 @@ python3 demo_app.py --model mediapipe --model_path ../mp_handlandmark_fhd_crop -
 
 ```bash
 python3 demo_app.py --model yolov8_detect --model_path ../yolov8_rps --model_key yolov8_rps --image ../test_image/rps_game.jpg
+python3 demo_app.py --model yolov8_detect --model_path ../yolov8_rps --model_key yolov8_rps --image ../test_image/paper_hand_test.jpg
 ```
 
 ### 3.3 YOLOv8 OBB model
 
 ```bash
-python3 demo_app.py --model yolov8_obb --model_path ../yolov8n_onnx --image ../test_image/object_1.jpg
+python3 demo_app.py --model yolov8_obb --model_path ../yolov8n_obb_soft_objects --model_key yolov8n_obb_soft_objects --image ../test_image/test.png
 ```
 
 ### 3.4 HRNetV2 model
 
 ```bash
+python3 demo_app.py --model hrnetv2 --model_path ../hrnetv2_hands_fhd_crop --image ../test_image/hand_2.jpg
 python3 demo_app.py --model hrnetv2 --model_path ../hrnetv2_hands_fhd_crop --image ../test_image/hand_5.png
 ```
 
 ### 3.5 YOLOX model
 
 ```bash
+python3 demo_app.py --model yolox --model_path ../yolox_hand_fhd_crop --model_key yolox_hand --image ../test_image/hand_2.jpg
 python3 demo_app.py --model yolox --model_path ../yolox_hand_fhd_crop --model_key yolox_hand --image ../test_image/hand_5.png
 ```

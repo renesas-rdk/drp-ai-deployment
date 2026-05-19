@@ -149,8 +149,12 @@ def _run_model(
 
 def main(argv: Optional[list[str]] = None) -> None:
     parser = argparse.ArgumentParser(description="DRP-AI generic demo")
-    parser.add_argument("--model", help="Registered model name (e.g. hrnetv2, yolov8)", required=True)
-    parser.add_argument("--model_path", help="Path to model pre-compiled deployment folder")
+    parser.add_argument(
+        "--model",
+        help="Registered model name (one of: hrnetv2, mediapipe, yolov8_detect, yolov8_obb, yolox)",
+        required=True,
+    )
+    parser.add_argument("--model_path", help="Path to model pre-compiled deployment folder", required=True)
     parser.add_argument("--model_key", help="Model key in models_config.yaml (e.g. yolox_hand)")
     parser.add_argument("--models_config", help="Path to models_config.yaml. Defaults to drp-ai-deployment/models_config.yaml")
     parser.add_argument("--image", help="Path to input image (jpg/png)", required=True)
@@ -165,9 +169,6 @@ def main(argv: Optional[list[str]] = None) -> None:
         resolved_label_map = entry.label_map
         resolved_preprocess_overrides = entry.preprocess_overrides or None
         resolved_postprocess_overrides = entry.postprocess_overrides or None
-
-    if not resolved_model_path:
-        raise ValueError("Missing required --model_path")
 
     _run_model(
         args.model,
