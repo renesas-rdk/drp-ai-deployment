@@ -2,24 +2,31 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
+import yaml
 
 @dataclass(frozen=True)
 class ModelEntry:
     key: str
     label_map: Dict[int, str]
+    preprocess_overrides: Dict[str, Any]
+    postprocess_overrides: Dict[str, Any]
 
 
 def _default_models_config_path() -> Path:
     return (Path(__file__).resolve().parent / "models_config.yaml").resolve()
 
 
-def load_model_entry(model_key: str, models_config: Optional[str] = None) -> ModelEntry:
-    try:
-        import yaml
-    except Exception as exc:
-        raise RuntimeError("PyYAML is required for --model_key support. Install with `pip install pyyaml`.") from exc
+def _read_mapping_field(entry: dict[str, Any], field_name: str, model_key: str) -> Dict[str, Any]:
+    raw = entry.get(field_name, {})
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError(f"Invalid '{field_name}' format for model key '{model_key}'. Expected mapping")
+    return {str(k): v for k, v in raw.items()}
 
+
+def load_model_entry(model_key: str, models_config: Optional[str] = None) -> ModelEntry:
     cfg_path = Path(models_config).resolve() if models_config else _default_models_config_path()
     if not cfg_path.exists():
         raise FileNotFoundError(f"Models config file not found: {cfg_path}")
@@ -31,6 +38,8 @@ def load_model_entry(model_key: str, models_config: Optional[str] = None) -> Mod
         raise KeyError(f"Model key '{model_key}' not found in {cfg_path}")
 
     entry = models[model_key] or {}
+    if not isinstance(entry, dict):
+        raise ValueError(f"Invalid model entry for model key '{model_key}'. Expected mapping")
     names = entry.get("names", {})
     label_map: Dict[int, str] = {}
     if isinstance(names, dict):
@@ -39,4 +48,11 @@ def load_model_entry(model_key: str, models_config: Optional[str] = None) -> Mod
     else:
         raise ValueError(f"Invalid 'names' format for model key '{model_key}'. Expected mapping")
 
-    return ModelEntry(key=model_key, label_map=label_map)
+    preprocess_overrides = _read_mapping_field(entry, "preprocess", model_key)
+    postprocess_overrides = _read_mapping_field(entry, "postprocess", model_key)
+    return ModelEntry(
+        key=model_key,
+        label_map=label_map,
+        preprocess_overrides=preprocess_overrides,
+        postprocess_overrides=postprocess_overrides,
+    )

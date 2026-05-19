@@ -23,6 +23,8 @@ class ModelRegistry:
         preprocess_config_cls: Optional[Type] = None,
         postprocess_config_cls: Optional[Type] = None,
     ) -> None:
+        if not issubclass(model_cls, BaseModel):
+            raise TypeError(f"Model class '{model_cls.__name__}' must inherit from BaseModel")
         if name in cls._registry:
             raise KeyError(f"Model '{name}' already registered")
         cls._registry[name] = {
@@ -55,6 +57,20 @@ class ModelRegistry:
             config = entry["preprocess_config_cls"]()
         if post_config is None and entry.get("postprocess_config_cls") is not None:
             post_config = entry["postprocess_config_cls"]()
+        if config is not None and entry.get("preprocess_config_cls") is not None:
+            expected = entry["preprocess_config_cls"]
+            if not isinstance(config, expected):
+                raise TypeError(
+                    f"Invalid preprocess config for model '{name}': expected {expected.__name__}, "
+                    f"got {type(config).__name__}"
+                )
+        if post_config is not None and entry.get("postprocess_config_cls") is not None:
+            expected = entry["postprocess_config_cls"]
+            if not isinstance(post_config, expected):
+                raise TypeError(
+                    f"Invalid postprocess config for model '{name}': expected {expected.__name__}, "
+                    f"got {type(post_config).__name__}"
+                )
 
         # Instantiate without runtime; runtime can be attached later via
         # BaseModel.load(...) or other mechanisms.
@@ -86,7 +102,7 @@ class ModelRegistry:
 
     @classmethod
     def list_models(cls) -> list[str]:
-        return list(cls._registry.keys())
+        return sorted(cls._registry.keys())
 
 
 __all__ = ["ModelRegistry"]

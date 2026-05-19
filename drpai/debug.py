@@ -38,18 +38,15 @@ def _detect_debug_enabled() -> bool:
         return False
 
     # Check argv for patterns like DEBUG=1 (handles `python demo_app.py DEBUG=1`)
-    try:
-        for a in sys.argv[1:]:
-            if "=" in a:
-                k, v = a.split("=", 1)
-                if k.upper() == "DEBUG":
-                    b = _parse_bool(v)
-                    if b is True:
-                        return True
-                    if b is False:
-                        return False
-    except Exception:
-        pass
+    for a in sys.argv[1:]:
+        if "=" in a:
+            k, v = a.split("=", 1)
+            if k.upper() == "DEBUG":
+                b = _parse_bool(v)
+                if b is True:
+                    return True
+                if b is False:
+                    return False
 
     return False
 
@@ -64,6 +61,27 @@ def set_debug_enabled(enabled: bool) -> None:
     """Programmatically enable/disable debug logging at runtime."""
     global _DEBUG_ENABLED
     _DEBUG_ENABLED = bool(enabled)
+
+
+def is_debug_enabled() -> bool:
+    global _DEBUG_ENABLED
+    if _DEBUG_ENABLED:
+        return True
+    if _detect_debug_enabled():
+        _DEBUG_ENABLED = True
+        return True
+    return False
+
+
+def _emit_debug(msg: str) -> None:
+    logger.debug(msg)
+    print(msg)
+
+
+def log_debug_message(message: str) -> None:
+    if not is_debug_enabled():
+        return
+    _emit_debug(str(message))
 
 
 def _safe_asarray(x: Any) -> Optional[np.ndarray]:
@@ -83,19 +101,14 @@ def log_tensor_debug(name: str, arr: Any, *, model: Optional[str] = None, task: 
     # Respect global debug enable flag. Re-check environment/argv in case
     # debug was enabled after this module was imported (helps when callers
     # set DEBUG via `demo_app.py` argv-processing).
-    global _DEBUG_ENABLED
-    if not _DEBUG_ENABLED:
-        if _detect_debug_enabled():
-            _DEBUG_ENABLED = True
-        else:
-            return
+    if not is_debug_enabled():
+        return
 
     a = _safe_asarray(arr)
     header = f"drpai.debug:{model or 'unknown'}:{task or 'unknown'}:{name}"
     if a is None:
         msg = f"{header} - unable to convert object to numpy array"
-        logger.debug(msg)
-        print(msg)
+        _emit_debug(msg)
         return
 
     try:
@@ -147,17 +160,13 @@ def log_tensor_debug(name: str, arr: Any, *, model: Optional[str] = None, task: 
 
             # If 4D, report per-channel means assuming channel axis==1 (common)
             if ndim == 4:
-                try:
-                    ch_axis = 1
-                    ch_means = a.mean(axis=tuple(i for i in range(ndim) if i != ch_axis))
-                    ch_sample = ", ".join(fmt.format(float(x)) for x in np.asarray(ch_means).ravel()[:8])
-                    parts.append(f"channel_means[:8]={ch_sample}")
-                except Exception:
-                    pass
+                ch_axis = 1
+                ch_means = a.mean(axis=tuple(i for i in range(ndim) if i != ch_axis))
+                ch_sample = ", ".join(fmt.format(float(x)) for x in np.asarray(ch_means).ravel()[:8])
+                parts.append(f"channel_means[:8]={ch_sample}")
 
         msg = " ".join(parts)
-        logger.debug(msg)
-        print(msg)
+        _emit_debug(msg)
     except Exception as e:
         logger.exception("Failed while computing tensor debug info")
-        print(f"{header} - debug logging failed: {e}")
+        _emit_debug(f"{header} - debug logging failed: {e}")

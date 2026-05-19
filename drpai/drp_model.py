@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
+from .runtime import DRPAIRuntime
 
 
 @dataclass
@@ -73,11 +74,6 @@ class BaseModel(AbstractBase):
             # Allow subclasses to override load behaviour without requiring MERA
             self._loaded = True
             return True
-
-        try:
-            from .runtime import DRPAIRuntime
-        except Exception as e:  # pragma: no cover - import errors surfaced to caller
-            raise RuntimeError("DRPAIRuntime is not available in this environment") from e
 
         # Create the default DRP-AI runtime (MERA-backed) and attach it.
         self.runtime = DRPAIRuntime(

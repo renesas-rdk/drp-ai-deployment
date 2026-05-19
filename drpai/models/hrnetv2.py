@@ -4,11 +4,17 @@ from dataclasses import dataclass
 from typing import Any, Optional, Tuple
 
 import numpy as np
-import cv2
 
 from ..drp_model import BaseModel
 from ..types import Keypoints
 from ..debug import log_tensor_debug
+from ..preprocess import (
+    add_batch_dim_if_needed,
+    convert_to_chw_if_needed,
+    direct_resize_if_needed,
+    infer_hw,
+    validate_input_size,
+)
 
 
 @dataclass
@@ -45,7 +51,7 @@ class HRNetV2Model(BaseModel):
     def preprocess(self, input_data: Any) -> np.ndarray:
         if not isinstance(input_data, np.ndarray):
             raise TypeError("input_data must be a numpy.ndarray")
-        src_h, src_w = self._infer_hw(input_data)
+        src_h, src_w = infer_hw(input_data)
         self._orig_size = (int(src_h), int(src_w))
 
         data = self._resize_if_needed(input_data)
@@ -62,8 +68,8 @@ class HRNetV2Model(BaseModel):
         if self.config.scale is not None:
             data = data * float(self.config.scale)
 
-        data = self._to_chw_if_needed(data)
-        data = self._add_batch_if_needed(data)
+        data = convert_to_chw_if_needed(data, enabled=bool(self.config.to_chw))
+        data = add_batch_dim_if_needed(data, enabled=bool(self.config.add_batch_dim))
         return data
 
     def postprocess(self, model_output: Any) -> Keypoints:
@@ -78,55 +84,17 @@ class HRNetV2Model(BaseModel):
             keypoints[..., 1] = np.clip(keypoints[..., 1] * sy, 0.0, max(0.0, float(orig_h - 1)))
         return Keypoints(keypoints=keypoints, scores=scores)
 
-    def _to_chw_if_needed(self, data: np.ndarray) -> np.ndarray:
-        if not self.config.to_chw:
-            return data
-
-        if data.ndim == 3:
-            if data.shape[-1] == 3:
-                return np.transpose(data, (2, 0, 1))
-            if data.shape[0] == 3:
-                return data
-        elif data.ndim == 4:
-            if data.shape[-1] == 3:
-                return np.transpose(data, (0, 3, 1, 2))
-            if data.shape[1] == 3:
-                return data
-
-        raise ValueError("Unable to convert input to CHW layout; unexpected shape")
-
-    def _add_batch_if_needed(self, data: np.ndarray) -> np.ndarray:
-        if self.config.add_batch_dim and data.ndim == 3:
-            return np.expand_dims(data, axis=0)
-        return data
-
     def _resize_if_needed(self, data: np.ndarray) -> np.ndarray:
-        if self.config.input_size is None:
-            return data
-        if cv2 is None:
-            return data
-
-        target_h, target_w = self.config.input_size
-        src_h, src_w = self._infer_hw(data)
-        if (src_h, src_w) == (target_h, target_w):
-            return data
-
         # Keypoint models use direct resize (no letterbox) so postprocess can
         # map by simple x/y scale back to original image.
-        if data.ndim == 2:
-            return cv2.resize(data, (int(target_w), int(target_h)), interpolation=cv2.INTER_LINEAR)
-        if data.ndim == 3 and data.shape[-1] in (1, 3):
-            return cv2.resize(data, (int(target_w), int(target_h)), interpolation=cv2.INTER_LINEAR)
-        return data
+        return direct_resize_if_needed(data, self.config.input_size)
 
     def _validate_size(self, data: np.ndarray) -> None:
-        if self.config.input_size is None:
-            return
-        target_h, target_w = self.config.input_size
-        height, width = self._infer_hw(data)
-        if (height, width) != (target_h, target_w):
+        try:
+            validate_input_size(data, self.config.input_size)
+        except ValueError as e:
             raise ValueError(
-                f"Expected input size {(target_h, target_w)}, got {(height, width)}. "
+                f"{e}. "
                 "Provide pre-resized input or override the preprocessor."
             )
 
@@ -158,12 +126,8 @@ class HRNetV2Model(BaseModel):
 
         # Heatmap-like outputs: try to decode (K,H,W), (H,W,K), (N,K,H,W), (N,H,W,K)
         if data.ndim in (3, 4):
-            try:
-                keypoints, scores = self._heatmap_to_keypoints(data)
-                return keypoints, scores
-            except Exception:
-                # fall through to a clearer error below
-                pass
+            keypoints, scores = self._heatmap_to_keypoints(data)
+            return keypoints, scores
 
         raise ValueError(
             f"HRNetV2 postprocess expects shape (K,2/3) or (N,K,2/3) or dict/heatmap-like; got array shape {getattr(data, 'shape', None)}, dtype {getattr(data, 'dtype', None)}"
@@ -176,10 +140,7 @@ class HRNetV2Model(BaseModel):
         `(N,K,2)` and scores as `(N,K)` (N==1 for non-batched inputs).
         """
         arr = np.asarray(heatmaps)
-        try:
-            log_tensor_debug("heatmap_tensor", arr, model="hrnetv2", task="keypoints", max_elements=16)
-        except Exception:
-            pass
+        log_tensor_debug("heatmap_tensor", arr, model="hrnetv2", task="keypoints", max_elements=16)
         if arr.ndim == 3:
             # Prefer layout by shape heuristic when unambiguous:
             # (K,H,W) usually has H==W and K!=H.
@@ -260,7 +221,7 @@ class HRNetV2Model(BaseModel):
         ys = (idx // W).astype(np.float32)
         coords = np.stack([xs, ys], axis=1).astype(np.float32)
 
-        # parity: add +/-0.25 sub-pixel refinement using local gradients.
+        # Add +/-0.25 sub-pixel refinement using local gradients.
         for k in range(K):
             x = int(xs[k])
             y = int(ys[k])
@@ -294,7 +255,7 @@ class HRNetV2Model(BaseModel):
         ys = (idx // W).astype(np.float32)
         coords = np.stack([xs, ys], axis=2).astype(np.float32)
 
-        # parity: add +/-0.25 sub-pixel refinement using local gradients.
+        # Add +/-0.25 sub-pixel refinement using local gradients.
         for n in range(N):
             for k in range(K):
                 x = int(xs[n, k])
@@ -314,16 +275,3 @@ class HRNetV2Model(BaseModel):
             coords[..., 1] *= sy
 
         return coords, scores
-
-    def _infer_hw(self, data: np.ndarray) -> tuple[int, int]:
-        if data.ndim == 2:
-            return data.shape[0], data.shape[1]
-        if data.ndim == 3:
-            if data.shape[-1] in (1, 3):
-                return data.shape[0], data.shape[1]
-            return data.shape[1], data.shape[2]
-        if data.ndim == 4:
-            if data.shape[-1] in (1, 3):
-                return data.shape[1], data.shape[2]
-            return data.shape[2], data.shape[3]
-        raise ValueError("Unsupported input shape for size inference")

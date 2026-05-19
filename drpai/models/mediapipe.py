@@ -7,6 +7,12 @@ import numpy as np
 import cv2
 
 from ..debug import log_tensor_debug
+from ..preprocess import (
+    add_batch_dim_if_needed,
+    convert_to_chw_if_needed,
+    infer_hw,
+    validate_input_size,
+)
 
 from ..drp_model import BaseModel
 from ..types import Keypoints
@@ -29,8 +35,7 @@ class MediaPipePreprocessConfig:
     refine_conf_threshold: float = 0.6
     refine_expand_ratio: float = 1.35
     refine_min_side: int = 128
-    # Trigger refine even with high confidence when the inferred hand region
-    # is small or touches image borders (common standalone failure mode).
+    # Trigger refine when inferred hand region is small or near image borders.
     refine_small_hand_area_ratio: float = 0.15
     refine_border_margin: int = 8
     # Refine acceptance policy: avoid replacing a stable first pass with a
@@ -41,7 +46,7 @@ class MediaPipePreprocessConfig:
     # Helps stabilize small drift while preserving the model's directionality.
     enable_ulnar_finger_regularization: bool = True
     ulnar_regularization_strength: float = 0.30
-    # Additional directional correction to reduce outward drift of ring/pinky.
+    # Directional regularization for ring/pinky landmarks.
     ring_inward_pull: float = 0.12
     little_inward_pull: float = 0.12
 
@@ -80,7 +85,7 @@ class MediaPipeHandLandmarkModel(BaseModel):
         if not isinstance(input_data, np.ndarray):
             raise TypeError("input_data must be a numpy.ndarray")
 
-        src_h, src_w = self._infer_hw(input_data)
+        src_h, src_w = infer_hw(input_data)
         self._orig_size = (int(src_h), int(src_w))
         self._orig_image = input_data.copy()
 
@@ -90,7 +95,7 @@ class MediaPipeHandLandmarkModel(BaseModel):
             try:
                 resized = cv2.resize(input_data, (int(target_w), int(target_h)), interpolation=cv2.INTER_LINEAR)
             except cv2.error:
-                # If resize fails, fall back to validating original input
+                # If resize fails, validate original input size before continuing.
                 self._validate_size(input_data)
                 resized = input_data
             data = resized.astype(np.float32, copy=False)
@@ -112,8 +117,8 @@ class MediaPipeHandLandmarkModel(BaseModel):
             std = np.asarray(self.config.std, dtype=np.float32).reshape(1, 1, 3)
             data = (data - mean) / std
 
-        data = self._to_chw_if_needed(data)
-        data = self._add_batch_if_needed(data)
+        data = convert_to_chw_if_needed(data, enabled=bool(self.config.to_chw))
+        data = add_batch_dim_if_needed(data, enabled=bool(self.config.add_batch_dim))
         return data
 
     def postprocess(self, model_output: Any) -> Keypoints:
@@ -163,7 +168,7 @@ class MediaPipeHandLandmarkModel(BaseModel):
         )
         kp_array[0, :, :] = first_pass
 
-        # Second pass on inferred ROI for standalone accuracy.
+        # Optional second pass on inferred ROI.
         if self._should_run_refine(first_pass, confidence):
             bbox_ratio, touches_border = self._bbox_stats(first_pass)
             self._debug_tensor(
@@ -335,7 +340,7 @@ class MediaPipeHandLandmarkModel(BaseModel):
                 v = child - parent
                 cur = float(np.hypot(v[0], v[1]))
                 if cur <= 1e-6:
-                    # fallback direction: from wrist to parent
+                    # Use wrist->parent direction when segment length is near zero.
                     wrist_v = parent - kp[0]
                     cur = float(np.hypot(wrist_v[0], wrist_v[1]))
                     if cur <= 1e-6:
@@ -351,7 +356,7 @@ class MediaPipeHandLandmarkModel(BaseModel):
         _apply_chain((13, 14, 15, 16))
         _apply_chain((17, 18, 19, 20))
 
-        # Directional inward pull to counter recurring outward bias on ulnar fingers in standalone mode.
+        # Directional inward pull for ulnar fingers.
         ring_pull = float(np.clip(self.config.ring_inward_pull, 0.0, 0.5))
         little_pull = float(np.clip(self.config.little_inward_pull, 0.0, 0.6))
 
@@ -430,8 +435,8 @@ class MediaPipeHandLandmarkModel(BaseModel):
             std = np.asarray(self.config.std, dtype=np.float32).reshape(1, 1, 3)
             roi_resized = (roi_resized - mean) / std
 
-        model_input = self._to_chw_if_needed(roi_resized)
-        model_input = self._add_batch_if_needed(model_input)
+        model_input = convert_to_chw_if_needed(roi_resized, enabled=bool(self.config.to_chw))
+        model_input = add_batch_dim_if_needed(model_input, enabled=bool(self.config.add_batch_dim))
 
         tensors2 = self.runtime.infer(model_input)
         tensors2 = tensors2 if isinstance(tensors2, (list, tuple)) else [tensors2]
@@ -455,49 +460,11 @@ class MediaPipeHandLandmarkModel(BaseModel):
         mapped2 = self._map_to_original(landmarks_tensor=lm2, in_h=target_h, in_w=target_w, roi_xywh=(rx, ry, rw, rh))
         return mapped2, conf2, hand2
 
-    # Reuse helpers
-    def _to_chw_if_needed(self, data: np.ndarray) -> np.ndarray:
-        if not self.config.to_chw:
-            return data
-
-        if data.ndim == 3:
-            if data.shape[-1] == 3:
-                return np.transpose(data, (2, 0, 1))
-            if data.shape[0] == 3:
-                return data
-        elif data.ndim == 4:
-            if data.shape[-1] == 3:
-                return np.transpose(data, (0, 3, 1, 2))
-            if data.shape[1] == 3:
-                return data
-
-        raise ValueError("Unable to convert input to CHW layout; unexpected shape")
-
-    def _add_batch_if_needed(self, data: np.ndarray) -> np.ndarray:
-        if self.config.add_batch_dim and data.ndim == 3:
-            return np.expand_dims(data, axis=0)
-        return data
-
     def _validate_size(self, data: np.ndarray) -> None:
-        if self.config.input_size is None:
-            return
-        target_h, target_w = self.config.input_size
-        height, width = self._infer_hw(data)
-        if (height, width) != (target_h, target_w):
+        try:
+            validate_input_size(data, self.config.input_size)
+        except ValueError as e:
             raise ValueError(
-                f"Expected input size {(target_h, target_w)}, got {(height, width)}. "
+                f"{e}. "
                 "Provide pre-resized input or override the preprocessor."
             )
-
-    def _infer_hw(self, data: np.ndarray) -> tuple[int, int]:
-        if data.ndim == 2:
-            return data.shape[0], data.shape[1]
-        if data.ndim == 3:
-            if data.shape[-1] in (1, 3):
-                return data.shape[0], data.shape[1]
-            return data.shape[1], data.shape[2]
-        if data.ndim == 4:
-            if data.shape[-1] in (1, 3):
-                return data.shape[1], data.shape[2]
-            return data.shape[2], data.shape[3]
-        raise ValueError("Unsupported input shape for size inference")

@@ -4,12 +4,13 @@ from dataclasses import dataclass
 from typing import Any, Optional, Tuple
 
 import numpy as np
-import cv2
 
 from ..drp_model import BaseModel
 from ..types import Detections
 from ..debug import log_tensor_debug
 from ..utils import TransformParams, map_coordinates_to_original
+from ..ops import clip_boxes_xyxy, filter_boxes_min_size, nms_xyxy, score_threshold_with_mode, softmax
+from ..preprocess import build_letterbox_transform, ensure_numpy_array, letterbox_resize
 
 
 @dataclass
@@ -79,38 +80,16 @@ class YOLOv8Model(BaseModel):
         self.dfl_sigmoid_mode = 2
 
     def preprocess(self, input_data: Any) -> np.ndarray:
-        if not isinstance(input_data, np.ndarray):
-            raise TypeError("input_data must be a numpy.ndarray")
+        input_arr = ensure_numpy_array(input_data)
 
         if self.config.input_size is None:
             raise ValueError("YOLOv8PreprocessConfig.input_size must be set")
 
-        if cv2 is None:
-            raise RuntimeError("cv2 is required for preprocessing")
-
         target_h, target_w = self.config.input_size
-        orig_h, orig_w = input_data.shape[0], input_data.shape[1]
+        orig_h, orig_w = input_arr.shape[0], input_arr.shape[1]
+        lb = letterbox_resize(input_arr, (target_h, target_w), pad_value=float(self.config.pad_value))
 
-        # Letterbox-style resize (preserve aspect, pad with pad_value)
-        r = min(target_w / orig_w, target_h / orig_h)
-        new_w = int(round(orig_w * r))
-        new_h = int(round(orig_h * r))
-        pad_w = target_w - new_w
-        pad_h = target_h - new_h
-        left = pad_w // 2
-        top = pad_h // 2
-
-        resized = cv2.resize(input_data, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
-
-        # Create padded image and insert resized content
-        if input_data.ndim == 3:
-            result = np.full((target_h, target_w, input_data.shape[2]), self.config.pad_value, dtype=resized.dtype)
-            result[top : top + new_h, left : left + new_w, :] = resized
-        else:
-            result = np.full((target_h, target_w), self.config.pad_value, dtype=resized.dtype)
-            result[top : top + new_h, left : left + new_w] = resized
-
-        data = result.astype(np.float32, copy=False)
+        data = lb.image.astype(np.float32, copy=False)
         data = self._convert_color_space(
             data,
             input_color_space=self.config.input_color_space,
@@ -131,57 +110,12 @@ class YOLOv8Model(BaseModel):
             data = np.expand_dims(data, axis=0)
 
         # Save transform params for postprocess mapping
-        self._transform = TransformParams(
-            original_size=(float(orig_w), float(orig_h)),
-            original_roi=(0.0, 0.0, float(orig_w), float(orig_h)),
-            preprocessed_roi_scale=float(r),
-            preprocessed_roi_padding=(float(left), float(top), 0.0, 0.0),
-            sw_preprocess=True,
-            processed=True,
-        )
+        self._transform = build_letterbox_transform(orig_w, orig_h, scale=lb.scale, left=lb.left, top=lb.top)
 
         return data
 
     def _dfl_mode(self) -> int:
         return int(self.dfl_sigmoid_mode)
-
-    def _map_points_to_original(self, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        if self._transform is None:
-            return x, y
-        return map_coordinates_to_original(x, y, self._transform)
-
-    @staticmethod
-    def _nms_xyxy(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> list[int]:
-        # boxes: (N,4) in xyxy
-        if boxes.shape[0] == 0:
-            return []
-        x1 = boxes[:, 0]
-        y1 = boxes[:, 1]
-        x2 = boxes[:, 2]
-        y2 = boxes[:, 3]
-        areas = (x2 - x1) * (y2 - y1)
-        order = scores.argsort()[::-1]
-        keep: list[int] = []
-        while order.size > 0:
-            i = int(order[0])
-            keep.append(i)
-            if order.size == 1:
-                break
-            xx1 = np.maximum(x1[i], x1[order[1:]])
-            yy1 = np.maximum(y1[i], y1[order[1:]])
-            xx2 = np.minimum(x2[i], x2[order[1:]])
-            yy2 = np.minimum(y2[i], y2[order[1:]])
-            w = np.maximum(0.0, xx2 - xx1)
-            h = np.maximum(0.0, yy2 - yy1)
-            inter = w * h
-            rem_areas = areas[order[1:]]
-            union = areas[i] + rem_areas - inter
-            iou = np.zeros_like(inter)
-            valid = union > 0
-            iou[valid] = inter[valid] / union[valid]
-            inds = np.where(iou <= iou_threshold)[0]
-            order = order[inds + 1]
-        return keep
 
     def _postprocess_dfl_predictions(self, prediction_tensors: list[Any], dfl_tensors: list[Any]) -> tuple[np.ndarray, np.ndarray]:
         # prediction_tensors: list of arrays shaped [1, num_classes, H, W]
@@ -224,8 +158,7 @@ class YOLOv8Model(BaseModel):
             dfl_groups = dfl_hwc.reshape(h, w, coords, REG_MAX)
 
             # Softmax along REG_MAX dimension
-            e = np.exp(dfl_groups - np.max(dfl_groups, axis=-1, keepdims=True))
-            soft = e / (np.sum(e, axis=-1, keepdims=True) + 1e-12)
+            soft = softmax(dfl_groups, axis=-1)
 
             # stage_conv: dot with weights [0..REG_MAX-1]
             weights = np.arange(REG_MAX, dtype=np.float32)
@@ -313,36 +246,12 @@ class YOLOv8Model(BaseModel):
         pred_class = np.argmax(class_scores, axis=1)
         max_pred = class_scores[np.arange(num_grid_points), pred_class]
 
-        # Thresholding behavior by DFL sigmoid mode.
-        if self._dfl_mode() == 0:
-            probabilities = max_pred.astype(np.float32, copy=False)
-            keep_idx = np.where(probabilities > float(self.post_config.score_threshold))[0]
-        elif self._dfl_mode() == 1:
-            probabilities = 1.0 / (1.0 + np.exp(-max_pred.astype(np.float32, copy=False)))
-            keep_idx = np.where(probabilities > float(self.post_config.score_threshold))[0]
-        else:
-            max_pred_f = max_pred.astype(np.float32, copy=False)
-            # Some deployments already output post-sigmoid class scores.
-            # Auto-detect that case to avoid applying a logit threshold to probabilities.
-            use_prob_domain = False
-            if self.post_config.auto_detect_score_domain and max_pred_f.size > 0:
-                smin = float(np.min(max_pred_f))
-                smax = float(np.max(max_pred_f))
-                use_prob_domain = (smin >= 0.0) and (smax <= 1.0)
-
-            if use_prob_domain:
-                probabilities = max_pred_f
-                keep_idx = np.where(probabilities > float(self.post_config.score_threshold))[0]
-            else:
-                th = float(self.post_config.score_threshold)
-                if th <= 0.0:
-                    th_logit = -np.finfo(np.float32).max
-                elif th >= 1.0:
-                    th_logit = np.finfo(np.float32).max
-                else:
-                    th_logit = np.log(th / (1.0 - th))
-                keep_idx = np.where(max_pred_f > th_logit)[0]
-                probabilities = 1.0 / (1.0 + np.exp(-max_pred_f))
+        probabilities, keep_idx = score_threshold_with_mode(
+            max_pred,
+            score_threshold=float(self.post_config.score_threshold),
+            mode=self._dfl_mode(),
+            auto_detect_score_domain=bool(self.post_config.auto_detect_score_domain),
+        )
 
         if keep_idx.size == 0:
             return Detections(
@@ -356,7 +265,10 @@ class YOLOv8Model(BaseModel):
         widths = preds[keep_idx, 2]
         heights = preds[keep_idx, 3]
 
-        cx_orig, cy_orig = self._map_points_to_original(centers_x, centers_y)
+        if self._transform is None:
+            cx_orig, cy_orig = centers_x, centers_y
+        else:
+            cx_orig, cy_orig = map_coordinates_to_original(centers_x, centers_y, self._transform)
         r = self._transform.preprocessed_roi_scale if self._transform is not None else 1.0
         widths_orig = widths / r
         heights_orig = heights / r
@@ -377,22 +289,18 @@ class YOLOv8Model(BaseModel):
             pred_class_sub = pred_class_sub[ord_pre]
             scores_sub = scores_sub[ord_pre]
 
-        # Debug: log pre-NMS candidate count and a top-k sample (x1,y1,x2,y2,score,label)
-        try:
-            cand_count = int(scores_sub.shape[0])
-            log_tensor_debug("pre_nms_candidate_count", np.array([float(cand_count)], dtype=np.float32), model="yolov8", task="pre_nms", max_elements=1)
-            if cand_count > 0:
-                top_n = min(50, cand_count)
-                order = scores_sub.argsort()[::-1]
-                sel = order[:top_n]
-                cand_arr = np.hstack([
-                    boxes_xyxy[sel],
-                    scores_sub[sel].reshape(-1, 1),
-                    pred_class_sub[sel].reshape(-1, 1).astype(np.float32),
-                ]).astype(np.float32)
-                log_tensor_debug("pre_nms_candidates", cand_arr, model="yolov8", task="pre_nms", max_elements=top_n * 6)
-        except Exception:
-            pass
+        cand_count = int(scores_sub.shape[0])
+        log_tensor_debug("pre_nms_candidate_count", np.array([float(cand_count)], dtype=np.float32), model="yolov8", task="pre_nms", max_elements=1)
+        if cand_count > 0:
+            top_n = min(50, cand_count)
+            order = scores_sub.argsort()[::-1]
+            sel = order[:top_n]
+            cand_arr = np.hstack([
+                boxes_xyxy[sel],
+                scores_sub[sel].reshape(-1, 1),
+                pred_class_sub[sel].reshape(-1, 1).astype(np.float32),
+            ]).astype(np.float32)
+            log_tensor_debug("pre_nms_candidates", cand_arr, model="yolov8", task="pre_nms", max_elements=top_n * 6)
 
         # Class-wise NMS
         final_keep: list[int] = []
@@ -403,7 +311,7 @@ class YOLOv8Model(BaseModel):
                 continue
             boxes_cls = boxes_xyxy[idxs]
             scores_cls = scores_sub[idxs]
-            keep_local = self._nms_xyxy(boxes_cls, scores_cls, self.post_config.nms_iou_threshold)
+            keep_local = nms_xyxy(boxes_cls, scores_cls, self.post_config.nms_iou_threshold)
             for k in keep_local:
                 final_keep.append(int(idxs[int(k)]))
 
@@ -422,37 +330,27 @@ class YOLOv8Model(BaseModel):
         if boxes_final.shape[0] > 0 and self._transform is not None:
             ow = float(self._transform.original_size[0])
             oh = float(self._transform.original_size[1])
-            boxes_final[:, 0] = np.clip(boxes_final[:, 0], 0.0, max(0.0, ow - 1.0))
-            boxes_final[:, 1] = np.clip(boxes_final[:, 1], 0.0, max(0.0, oh - 1.0))
-            boxes_final[:, 2] = np.clip(boxes_final[:, 2], 0.0, max(0.0, ow - 1.0))
-            boxes_final[:, 3] = np.clip(boxes_final[:, 3], 0.0, max(0.0, oh - 1.0))
+            boxes_final = clip_boxes_xyxy(boxes_final, width=ow, height=oh)
 
         # Filter out boxes that are too small or degenerate
-        if boxes_final.shape[0] > 0:
-            widths = boxes_final[:, 2] - boxes_final[:, 0]
-            heights = boxes_final[:, 3] - boxes_final[:, 1]
-            min_wh = float(self.post_config.min_box_size)
-            good_mask = np.logical_and(widths >= min_wh, heights >= min_wh)
-            if not np.all(good_mask):
-                boxes_final = boxes_final[good_mask]
-                scores_final = scores_final[good_mask]
-                labels_final = labels_final[good_mask]
+        boxes_final, scores_final, labels_final = filter_boxes_min_size(
+            boxes_final,
+            scores_final,
+            labels_final,
+            min_size=float(self.post_config.min_box_size),
+        )
 
-        # Debug: log post-NMS kept count and a top-k sample (x1,y1,x2,y2,score,label)
-        try:
-            kept_count = int(scores_final.shape[0])
-            log_tensor_debug("post_nms_kept_count", np.array([float(kept_count)], dtype=np.float32), model="yolov8", task="post_nms", max_elements=1)
-            if kept_count > 0:
-                top_n2 = min(50, kept_count)
-                ord2 = scores_final.argsort()[::-1]
-                sel2 = ord2[:top_n2]
-                kept_arr = np.hstack([
-                    boxes_final[sel2],
-                    scores_final[sel2].reshape(-1, 1),
-                    labels_final[sel2].reshape(-1, 1).astype(np.float32),
-                ]).astype(np.float32)
-                log_tensor_debug("post_nms_kept", kept_arr, model="yolov8", task="post_nms", max_elements=top_n2 * 6)
-        except Exception:
-            pass
+        kept_count = int(scores_final.shape[0])
+        log_tensor_debug("post_nms_kept_count", np.array([float(kept_count)], dtype=np.float32), model="yolov8", task="post_nms", max_elements=1)
+        if kept_count > 0:
+            top_n2 = min(50, kept_count)
+            ord2 = scores_final.argsort()[::-1]
+            sel2 = ord2[:top_n2]
+            kept_arr = np.hstack([
+                boxes_final[sel2],
+                scores_final[sel2].reshape(-1, 1),
+                labels_final[sel2].reshape(-1, 1).astype(np.float32),
+            ]).astype(np.float32)
+            log_tensor_debug("post_nms_kept", kept_arr, model="yolov8", task="post_nms", max_elements=top_n2 * 6)
 
         return Detections(boxes=boxes_final, scores=scores_final, labels=labels_final)

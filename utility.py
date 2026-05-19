@@ -212,10 +212,7 @@ def draw_result(image: np.ndarray, model_name: str, result: Any, options: Option
     if options:
         opts.update(options)
     if opts.get("is_rgb", False):
-        try:
-            image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
-        except Exception:
-            pass
+        image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
     if isinstance(result, Keypoints):
         kps = result.keypoints
         scores = getattr(result, "scores", None)

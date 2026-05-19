@@ -12,7 +12,9 @@ import cv2
 from .yolov8_detect import YOLOv8PreprocessConfig, YOLOv8PostprocessConfig, REG_MAX
 from ..drp_model import BaseModel
 from ..types import OBBDetections
-from ..debug import log_tensor_debug
+from ..debug import log_debug_message, log_tensor_debug
+from ..ops import score_threshold_with_mode, sigmoid, softmax
+from ..preprocess import build_letterbox_transform, ensure_numpy_array, letterbox_resize
 from ..utils import TransformParams, map_coordinates_to_original
 
 
@@ -57,38 +59,16 @@ class YOLOv8OBBModel(BaseModel):
         self.dfl_sigmoid_mode = 2
 
     def preprocess(self, input_data: Any) -> np.ndarray:
-        if not isinstance(input_data, np.ndarray):
-            raise TypeError("input_data must be a numpy.ndarray")
+        input_arr = ensure_numpy_array(input_data)
 
         if self.config.input_size is None:
             raise ValueError("YOLOv8PreprocessConfig.input_size must be set")
 
-        if cv2 is None:
-            raise RuntimeError("cv2 is required for preprocessing")
-
         target_h, target_w = self.config.input_size
-        orig_h, orig_w = input_data.shape[0], input_data.shape[1]
+        orig_h, orig_w = input_arr.shape[0], input_arr.shape[1]
+        lb = letterbox_resize(input_arr, (target_h, target_w), pad_value=float(self.config.pad_value))
 
-        # Letterbox-style resize (preserve aspect, pad with pad_value)
-        r = min(target_w / orig_w, target_h / orig_h)
-        new_w = int(round(orig_w * r))
-        new_h = int(round(orig_h * r))
-        pad_w = target_w - new_w
-        pad_h = target_h - new_h
-        left = pad_w // 2
-        top = pad_h // 2
-
-        resized = cv2.resize(input_data, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
-
-        # Create padded image and insert resized content
-        if input_data.ndim == 3:
-            result = np.full((target_h, target_w, input_data.shape[2]), self.config.pad_value, dtype=resized.dtype)
-            result[top : top + new_h, left : left + new_w, :] = resized
-        else:
-            result = np.full((target_h, target_w), self.config.pad_value, dtype=resized.dtype)
-            result[top : top + new_h, left : left + new_w] = resized
-
-        data = result.astype(np.float32, copy=False)
+        data = lb.image.astype(np.float32, copy=False)
         data = self._convert_color_space(
             data,
             input_color_space=self.config.input_color_space,
@@ -109,32 +89,12 @@ class YOLOv8OBBModel(BaseModel):
             data = np.expand_dims(data, axis=0)
 
         # Save transform params for postprocess mapping
-        self._transform = TransformParams(
-            original_size=(float(orig_w), float(orig_h)),
-            original_roi=(0.0, 0.0, float(orig_w), float(orig_h)),
-            preprocessed_roi_scale=float(r),
-            preprocessed_roi_padding=(float(left), float(top), 0.0, 0.0),
-            sw_preprocess=True,
-            processed=True,
-        )
+        self._transform = build_letterbox_transform(orig_w, orig_h, scale=lb.scale, left=lb.left, top=lb.top)
 
         return data
 
     def _dfl_mode(self) -> int:
         return int(self.dfl_sigmoid_mode)
-
-    def _map_points_to_original(self, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        if self._transform is None:
-            return x, y
-        return map_coordinates_to_original(x, y, self._transform)
-
-    @staticmethod
-    def _sigmoid(values: np.ndarray) -> np.ndarray:
-        if values.size == 0:
-            return values.astype(np.float32, copy=False)
-        v = values.astype(np.float32, copy=False)
-        v = np.clip(v, -50.0, 50.0)
-        return 1.0 / (1.0 + np.exp(-v))
 
     def _postprocess_dfl_predictions_obb(self, prediction_tensors: list[Any], dfl_tensors: list[Any], angles_tensors: list[Any]):
         # Similar to parent but also process angle tensors and include them in the final buffer
@@ -170,7 +130,7 @@ class YOLOv8OBBModel(BaseModel):
 
             # Angle processing: expect ang shape (H, W)
             ang_flat = ang.reshape(-1)
-            ang_sig = self._sigmoid(ang_flat)
+            ang_sig = sigmoid(ang_flat, clip=50.0)
             angle_rad = (ang_sig - 0.25) * math.pi
             angle_sin = np.sin(angle_rad)
             angle_cos = np.cos(angle_rad)
@@ -180,8 +140,7 @@ class YOLOv8OBBModel(BaseModel):
             coords = int(C // REG_MAX)
             dfl_hwc = np.transpose(dfl, (1, 2, 0))  # (H, W, C)
             dfl_groups = dfl_hwc.reshape(h, w, coords, REG_MAX)
-            e = np.exp(dfl_groups - np.max(dfl_groups, axis=-1, keepdims=True))
-            soft = e / (np.sum(e, axis=-1, keepdims=True) + 1e-12)
+            soft = softmax(dfl_groups, axis=-1)
             weights = np.arange(REG_MAX, dtype=np.float32)
             staged = np.tensordot(soft, weights, axes=([3], [0]))
 
@@ -257,7 +216,7 @@ class YOLOv8OBBModel(BaseModel):
 
     @staticmethod
     def _schema_probe_line(index: int, role: str, c: int, h: int, w: int) -> None:
-        print(f"drpai.debug:yolov8_obb:schema:output[{index}] role={role} c={c} h={h} w={w} hw=({h},{w})")
+        log_debug_message(f"drpai.debug:yolov8_obb:schema:output[{index}] role={role} c={c} h={h} w={w} hw=({h},{w})")
 
     @staticmethod
     def _empty_obb() -> OBBDetections:
@@ -318,7 +277,7 @@ class YOLOv8OBBModel(BaseModel):
                 )
 
             if probe_enabled:
-                print(
+                log_debug_message(
                     "drpai.debug:yolov8_obb:schema:"
                     f"output[{i}] role=flat_obb c={ch} n={int(candidate.shape[1])} shape={tuple(arr.shape)}"
                 )
@@ -435,34 +394,13 @@ class YOLOv8OBBModel(BaseModel):
         self, class_scores: np.ndarray, pred_class: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray]:
         max_pred = class_scores[np.arange(class_scores.shape[0]), pred_class]
-
-        if self._dfl_mode() == 0:
-            probabilities = max_pred.astype(np.float32, copy=False)
-            keep_idx = np.where(probabilities > float(self.post_config.score_threshold))[0]
-        elif self._dfl_mode() == 1:
-            probabilities = self._sigmoid(max_pred.astype(np.float32, copy=False))
-            keep_idx = np.where(probabilities > float(self.post_config.score_threshold))[0]
-        else:
-            max_pred_f = max_pred.astype(np.float32, copy=False)
-            use_prob_domain = False
-            if getattr(self.post_config, "auto_detect_score_domain", True) and max_pred_f.size > 0:
-                smin = float(np.min(max_pred_f))
-                smax = float(np.max(max_pred_f))
-                use_prob_domain = (smin >= 0.0) and (smax <= 1.0)
-
-            if use_prob_domain:
-                probabilities = max_pred_f
-                keep_idx = np.where(probabilities > float(self.post_config.score_threshold))[0]
-            else:
-                th = float(self.post_config.score_threshold)
-                if th <= 0.0:
-                    th_logit = -np.finfo(np.float32).max
-                elif th >= 1.0:
-                    th_logit = np.finfo(np.float32).max
-                else:
-                    th_logit = np.log(th / (1.0 - th))
-                keep_idx = np.where(max_pred_f > th_logit)[0]
-                probabilities = self._sigmoid(max_pred_f)
+        probabilities, keep_idx = score_threshold_with_mode(
+            max_pred,
+            score_threshold=float(self.post_config.score_threshold),
+            mode=self._dfl_mode(),
+            auto_detect_score_domain=bool(getattr(self.post_config, "auto_detect_score_domain", True)),
+            sigmoid_clip=50.0,
+        )
 
         log_tensor_debug(
             "obb_phase_score",
@@ -510,7 +448,10 @@ class YOLOv8OBBModel(BaseModel):
         scores = probabilities[keep_idx].astype(np.float32)
 
         # map centers and sizes back to original image space
-        cx_orig, cy_orig = self._map_points_to_original(centers_x, centers_y)
+        if self._transform is None:
+            cx_orig, cy_orig = centers_x, centers_y
+        else:
+            cx_orig, cy_orig = map_coordinates_to_original(centers_x, centers_y, self._transform)
         r = self._transform.preprocessed_roi_scale if self._transform is not None else 1.0
         widths_orig = widths / r
         heights_orig = heights / r
@@ -563,8 +504,6 @@ class YOLOv8OBBModel(BaseModel):
     @staticmethod
     def _rotated_iou(box1, box2) -> float:
         # box: (cx, cy, w, h, angle_deg)
-        if cv2 is None:
-            return 0.0
         rect1 = ((float(box1[0]), float(box1[1])), (float(box1[2]), float(box1[3])), float(box1[4]))
         rect2 = ((float(box2[0]), float(box2[1])), (float(box2[2]), float(box2[3])), float(box2[4]))
         ret, inter = cv2.rotatedRectangleIntersection(rect1, rect2)

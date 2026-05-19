@@ -3,6 +3,27 @@ models:
   yolox_hand:
     names:
       0: hand
+    postprocess:
+      # Hand-specific profile
+      max_box_area_ratio: 0.35
+      min_box_area_ratio_original: 0.004
+      prefer_single_box_for_single_class: true
+      single_box_fuse_iou_threshold: 0.2
+      single_box_fuse_score_ratio: 0.85
+      edge_trim_ratio: 0.06
+      adaptive_box_calibration: true
+      box_shrink_ratio: 1.0
+      target_area_ratio_min: 0.16
+      target_area_ratio_max: 0.20
+      target_aspect_ratio_min: 0.55
+      target_aspect_ratio_max: 1.45
+      under_coverage_expand_ratio_x: 0.03
+      under_coverage_expand_ratio_y: 0.18
+      over_coverage_shrink_ratio_x: 0.08
+      over_coverage_shrink_ratio_y: 0.20
+      wrist_expand_ratio_x_left: 0.07
+      wrist_expand_ratio_y: 0.11
+      wrist_expand_max_y_ratio: 0.82
 
   # YOLOv8 Detection models
   yolov8_rps:

@@ -11,10 +11,11 @@ from __future__ import annotations
 import argparse
 import os
 import time
-from typing import Optional
+from typing import Any, Optional
 import numpy as np
 import sys
 import re
+from PIL import Image
 
 from drpai.model_registry import ModelRegistry
 from drpai.types import Keypoints
@@ -33,10 +34,7 @@ if len(sys.argv) > 1:
             k = m.group(1)
             v = m.group(2)
             if k.upper() == "DEBUG":
-                try:
-                    os.environ.setdefault("DEBUG", v)
-                except Exception:
-                    pass
+                os.environ.setdefault("DEBUG", v)
             else:
                 _new_args.append(_a)
         else:
@@ -49,11 +47,6 @@ def _load_image(path: str) -> np.ndarray:
 
     Uses Pillow; raises a helpful error if it's not installed.
     """
-    try:
-        from PIL import Image
-    except Exception:
-        raise RuntimeError("Pillow is required to load images. Install it with 'pip install pillow'.")
-
     if not os.path.exists(path):
         raise FileNotFoundError(f"Image file not found: {path}")
 
@@ -62,13 +55,33 @@ def _load_image(path: str) -> np.ndarray:
         return np.asarray(im)
 
 
+def _apply_config_overrides(model_name: str, scope: str, cfg_obj: Any, overrides: Optional[dict[str, Any]]) -> None:
+    if not overrides:
+        return
+    if cfg_obj is None:
+        raise ValueError(f"Model '{model_name}' does not expose a '{scope}' config object")
+
+    unknown_keys = sorted([k for k in overrides.keys() if not hasattr(cfg_obj, k)])
+    if unknown_keys:
+        valid_keys = sorted(vars(cfg_obj).keys()) if hasattr(cfg_obj, "__dict__") else []
+        valid_text = ", ".join(valid_keys) if valid_keys else "<unknown>"
+        raise ValueError(
+            f"Unknown {scope} override key(s) for model '{model_name}': {', '.join(unknown_keys)}. "
+            f"Valid keys: {valid_text}"
+        )
+
+    for key, value in overrides.items():
+        setattr(cfg_obj, key, value)
+
+
 def _run_model(
     name: str,
     model_path: str,
-    image_path: str,
-    *,
+    image_path: str,*,
     label_map: Optional[dict[int, str]] = None,
     model_key: Optional[str] = None,
+    preprocess_overrides: Optional[dict[str, Any]] = None,
+    postprocess_overrides: Optional[dict[str, Any]] = None,
 ) -> None:
     """Create the model by name, attach the default runtime and run inference on the provided image.
 
@@ -77,6 +90,9 @@ def _run_model(
     """
     model_metadata = {"model_key": model_key} if model_key else None
     model = ModelRegistry.create(name, model_metadata=model_metadata)
+    _apply_config_overrides(name, "preprocess", getattr(model, "config", None), preprocess_overrides)
+    _apply_config_overrides(name, "postprocess", getattr(model, "post_config", None), postprocess_overrides)
+
     if label_map:
         model.label_map = dict(label_map)
         if getattr(model, "model_metadata", None) is None:
@@ -117,10 +133,7 @@ def _run_model(
         # Postprocess should map results back to original image space.
         # Keep visualization on original image coordinates.
         if isinstance(result, Keypoints):
-            try:
-                log_tensor_debug("visual_target_size", np.asarray(img.shape[:2], dtype=np.int32), model=name, task="visualization")
-            except Exception:
-                pass
+            log_tensor_debug("visual_target_size", np.asarray(img.shape[:2], dtype=np.int32), model=name, task="visualization")
 
         vis = draw_result(draw_img, name, result, options=options)
         base, ext = os.path.splitext(os.path.basename(image_path))
@@ -145,9 +158,13 @@ def main(argv: Optional[list[str]] = None) -> None:
 
     resolved_model_path = args.model_path
     resolved_label_map: Optional[dict[int, str]] = None
+    resolved_preprocess_overrides: Optional[dict[str, Any]] = None
+    resolved_postprocess_overrides: Optional[dict[str, Any]] = None
     if args.model_key:
         entry = load_model_entry(args.model_key, args.models_config)
         resolved_label_map = entry.label_map
+        resolved_preprocess_overrides = entry.preprocess_overrides or None
+        resolved_postprocess_overrides = entry.postprocess_overrides or None
 
     if not resolved_model_path:
         raise ValueError("Missing required --model_path")
@@ -158,6 +175,8 @@ def main(argv: Optional[list[str]] = None) -> None:
         args.image,
         label_map=resolved_label_map,
         model_key=args.model_key,
+        preprocess_overrides=resolved_preprocess_overrides,
+        postprocess_overrides=resolved_postprocess_overrides,
     )
 
 
