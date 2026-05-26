@@ -1,0 +1,17 @@
+{
+  "dataset_name": "yolov8_obb_soft_objects",
+  "schema_version": "drpai_ground_truth_v1",
+  "target_model": {
+    "model_name": "yolov8_obb",
+    "model_artifact": "yolov8n_obb_soft_objects"
+  },
+  "task": "obb_detection",
+  "coordinate_format": "absolute_pixel",
+  "image_count": 5,
+  "object_count": 10,
+  "class_names": [
+    "egg",
+    "coke"
+  ],
+  "notes": []
+}
