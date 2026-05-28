@@ -10,19 +10,31 @@ from __future__ import annotations
 
 import argparse
 import os
-import time
-from typing import Any, Optional
-import numpy as np
-import sys
 import re
-from PIL import Image
+import sys
+import time
+from pathlib import Path
+from typing import Any, Optional
 
-from drpai.model_registry import ModelRegistry
-from drpai.types import Keypoints
-from drpai.debug import log_tensor_debug
-import cv2
-from utility import draw_result
-from model_config_loader import load_model_entry
+
+def _ensure_repo_root_on_sys_path() -> None:
+    """Allow running this file directly without breaking `drpai` imports."""
+    if __package__:
+        return
+    repo_root = Path(__file__).resolve().parents[2]
+    repo_root_str = str(repo_root)
+    if repo_root_str not in sys.path:
+        sys.path.insert(0, repo_root_str)
+
+
+_ensure_repo_root_on_sys_path()
+
+def _load_model_entry(model_key: str, models_config: Optional[str]):
+    try:
+        from .model_config_loader import load_model_entry
+    except ImportError:
+        from apps.drpai_demo.model_config_loader import load_model_entry
+    return load_model_entry(model_key, models_config)
 
 # Allow env-style `DEBUG=1` argv token to enable debug; keep other tokens.
 _ASSIGNMENT_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
@@ -47,6 +59,9 @@ def _load_image(path: str) -> np.ndarray:
 
     Uses Pillow; raises a helpful error if it's not installed.
     """
+    import numpy as np
+    from PIL import Image
+
     if not os.path.exists(path):
         raise FileNotFoundError(f"Image file not found: {path}")
 
@@ -88,6 +103,11 @@ def _run_model(
     The image (JPEG/PNG) path is provided by the CLI and will be loaded and
     converted to an HxWx3 uint8 numpy array before preprocessing.
     """
+    import numpy as np
+    from drpai.debug import log_tensor_debug
+    from drpai.model_registry import ModelRegistry
+    from drpai.types import Keypoints
+
     model_metadata = {"model_key": model_key} if model_key else None
     model = ModelRegistry.create(name, model_metadata=model_metadata)
     _apply_config_overrides(name, "preprocess", getattr(model, "config", None), preprocess_overrides)
@@ -128,6 +148,12 @@ def _run_model(
     print(f"  Postprocess latency: {postprocess_ms:.3f} ms")
     print(f"  Total process time: {total_ms:.3f} ms")
     try:
+        import cv2
+        try:
+            from .utility import draw_result
+        except ImportError:
+            from apps.drpai_demo.utility import draw_result
+
         options = {"is_rgb": True, "display_scores": False, "label_map": getattr(model, "label_map", None)}
         draw_img = img.copy()
         # Postprocess should map results back to original image space.
@@ -156,7 +182,10 @@ def main(argv: Optional[list[str]] = None) -> None:
     )
     parser.add_argument("--model_path", help="Path to model pre-compiled deployment folder", required=True)
     parser.add_argument("--model_key", help="Model key in models_config.yaml (e.g. yolox_hand)")
-    parser.add_argument("--models_config", help="Path to models_config.yaml. Defaults to drp-ai-deployment/models_config.yaml")
+    parser.add_argument(
+        "--models_config",
+        help="Path to models_config.yaml. Defaults to apps/drpai_demo/models_config.yaml",
+    )
     parser.add_argument("--image", help="Path to input image (jpg/png)", required=True)
     args = parser.parse_args(argv)
 
@@ -165,7 +194,7 @@ def main(argv: Optional[list[str]] = None) -> None:
     resolved_preprocess_overrides: Optional[dict[str, Any]] = None
     resolved_postprocess_overrides: Optional[dict[str, Any]] = None
     if args.model_key:
-        entry = load_model_entry(args.model_key, args.models_config)
+        entry = _load_model_entry(args.model_key, args.models_config)
         resolved_label_map = entry.label_map
         resolved_preprocess_overrides = entry.preprocess_overrides or None
         resolved_postprocess_overrides = entry.postprocess_overrides or None

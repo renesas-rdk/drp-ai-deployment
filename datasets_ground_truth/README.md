@@ -7,11 +7,13 @@ It intentionally focuses on `dataset_meta.json`, `ground_truth.json`, and `image
 
 - Dataset root: `datasets_ground_truth/`
 - Included model datasets:
+
 1. `hrnetv2_hand_keypoints`
 2. `mediapipe_hand_keypoints`
 3. `yolox_hand_bbox`
 4. `yolov8_rps`
 5. `yolov8_obb_soft_objects`
+
 - Shared schema version: `drpai_ground_truth_v1`
 - Coordinate space: `absolute_pixel` for all datasets
 
@@ -55,19 +57,20 @@ It intentionally focuses on `dataset_meta.json`, `ground_truth.json`, and `image
 
 ## Dataset Summary
 
-| Dataset Folder | target_model.model_name | target_model.model_artifact | Task | Images | Objects | Image Size | Objects/Image | Classes |
-|---|---|---|---|---:|---:|---|---|---|
-| `hrnetv2_hand_keypoints` | `hrnetv2` | `hrnetv2_hands_fhd_crop` | `keypoint_2d` | 5 | 5 | 224x224 | 1 | `0: hand` |
-| `mediapipe_hand_keypoints` | `mediapipe` | `mp_handlandmark_fhd_crop` | `keypoint_2d` | 5 | 5 | 224x224 | 1 | `0: hand` |
-| `yolox_hand_bbox` | `yolox` | `yolox_hand_fhd_crop` | `detection` | 5 | 5 | 224x224 | 1 | `0: hand` |
-| `yolov8_rps` | `yolov8_detect` | `yolov8_rps` | `detection` | 5 | 7 | 640x640 | 1 to 2 | `0: Paper`, `1: Rock`, `2: Scissors` |
-| `yolov8_obb_soft_objects` | `yolov8_obb` | `yolov8n_obb_soft_objects` | `obb_detection` | 5 | 10 | 640x640 | 2 | `0: egg`, `1: coke` |
+| Dataset Folder             | target_model.model_name | target_model.model_artifact | Task            | Images | Objects | Image Size | Objects/Image | Classes                              |
+| -------------------------- | ----------------------- | --------------------------- | --------------- | -----: | ------: | ---------- | ------------- | ------------------------------------ |
+| `hrnetv2_hand_keypoints`   | `hrnetv2`               | `hrnetv2_hands_fhd_crop`    | `keypoint_2d`   |      5 |       5 | 224x224    | 1             | `0: hand`                            |
+| `mediapipe_hand_keypoints` | `mediapipe`             | `mp_handlandmark_fhd_crop`  | `keypoint_2d`   |      5 |       5 | 224x224    | 1             | `0: hand`                            |
+| `yolox_hand_bbox`          | `yolox`                 | `yolox_hand_fhd_crop`       | `detection`     |      5 |       5 | 224x224    | 1             | `0: hand`                            |
+| `yolov8_rps`               | `yolov8_detect`         | `yolov8_rps`                | `detection`     |      5 |       7 | 640x640    | 1 to 2        | `0: Paper`, `1: Rock`, `2: Scissors` |
+| `yolov8_obb_soft_objects`  | `yolov8_obb`            | `yolov8n_obb_soft_objects`  | `obb_detection` |      5 |      10 | 640x640    | 2             | `0: egg`, `1: coke`                  |
 
 ## Object Annotation Formats by Task
 
 ### 1) `keypoint_2d` (HRNetV2, MediaPipe)
 
 Each object:
+
 - `object_id`: int
 - `class_id`: int
 - `class_name`: string
@@ -83,6 +86,7 @@ Keypoint order (id 0..20):
 ### 2) `detection` (YOLOX, YOLOv8 Detect RPS)
 
 Each object:
+
 - `object_id`: int
 - `class_id`: int
 - `class_name`: string
@@ -96,6 +100,7 @@ Each object:
 ### 3) `obb_detection` (YOLOv8 OBB)
 
 Each object:
+
 - `object_id`: int
 - `class_id`: int
 - `class_name`: string
@@ -103,6 +108,7 @@ Each object:
   - `[[x0, y0], [x1, y1], [x2, y2], [x3, y3]]`
 
 Notes:
+
 - Corners are already in cyclic polygon order.
 - Use polygon-based matching/IoU for OBB evaluation.
 
