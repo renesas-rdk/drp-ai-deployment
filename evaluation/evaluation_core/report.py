@@ -31,9 +31,111 @@ def write_per_sample_csv(out_dir: Path, rows: list[dict[str, Any]]) -> Path:
 
 
 def _format_value(value: Any) -> str:
+    if value is None:
+        return ""
     if isinstance(value, float):
         return f"{value:.6f}"
     return str(value)
+
+
+def _render_text_table(headers: list[str], rows: list[list[Any]]) -> str:
+    normalized_rows = [[_format_value(cell) for cell in row] for row in rows]
+    widths = [len(header) for header in headers]
+    for row in normalized_rows:
+        for idx, cell in enumerate(row):
+            widths[idx] = max(widths[idx], len(cell))
+
+    def _format_row(row: list[str]) -> str:
+        return "| " + " | ".join(row[idx].ljust(widths[idx]) for idx in range(len(headers))) + " |"
+
+    separator = "|-" + "-|-".join("-" * width for width in widths) + "-|"
+    lines = [_format_row(headers), separator]
+    for row in normalized_rows:
+        lines.append(_format_row(row))
+    return "\n".join(lines)
+
+
+def print_result_tables(summary: dict[str, Any], per_sample_rows: list[dict[str, Any]]) -> None:
+    print("Evaluation Results")
+    print(
+        _render_text_table(
+            headers=["Field", "Value"],
+            rows=[
+                ["dataset_name", summary.get("dataset_name")],
+                ["task", summary.get("task")],
+                ["sample_id", summary.get("sample_id")],
+                ["prediction_file", summary.get("prediction_file")],
+            ],
+        )
+    )
+
+    overall = summary.get("overall")
+    if isinstance(overall, dict) and overall:
+        print("\nOverall Metrics")
+        print(_render_text_table(headers=["Metric", "Value"], rows=[[key, value] for key, value in overall.items()]))
+
+    per_class = summary.get("per_class")
+    if isinstance(per_class, dict) and per_class:
+        print("\nPer-Class Metrics")
+        ordered_items = sorted(
+            per_class.items(),
+            key=lambda item: int(item[0]) if str(item[0]).isdigit() else str(item[0]),
+        )
+        class_rows = [
+            [
+                metrics.get("class_id", ""),
+                metrics.get("class_name", ""),
+                metrics.get("tp", ""),
+                metrics.get("fp", ""),
+                metrics.get("fn", ""),
+                metrics.get("precision", ""),
+                metrics.get("recall", ""),
+                metrics.get("f1", ""),
+                metrics.get("mean_iou", ""),
+                metrics.get("mean_obb_iou", ""),
+                metrics.get("ap_50", ""),
+                metrics.get("ap_50_95", ""),
+            ]
+            for _, metrics in ordered_items
+        ]
+        print(
+            _render_text_table(
+                headers=[
+                    "class_id",
+                    "class_name",
+                    "tp",
+                    "fp",
+                    "fn",
+                    "precision",
+                    "recall",
+                    "f1",
+                    "mean_iou",
+                    "mean_obb_iou",
+                    "ap_50",
+                    "ap_50_95",
+                ],
+                rows=class_rows,
+            )
+        )
+
+    per_keypoint = summary.get("per_keypoint")
+    if isinstance(per_keypoint, dict):
+        errors = per_keypoint.get("per_keypoint_error_px")
+        if isinstance(errors, list) and errors:
+            print("\nPer-Keypoint Metrics")
+            print(_render_text_table(headers=["keypoint_id", "error_px"], rows=[[idx, value] for idx, value in enumerate(errors)]))
+
+    if per_sample_rows:
+        headers = list(per_sample_rows[0].keys())
+        rows = [[row.get(header, "") for header in headers] for row in per_sample_rows]
+        print("\nPer-Sample Metrics")
+        print(_render_text_table(headers=headers, rows=rows))
+
+    warnings = summary.get("warnings")
+    if isinstance(warnings, list) and warnings:
+        print("\nWarnings")
+        for warning in warnings:
+            print(f"- {warning}")
 
 
 def write_summary_md(
@@ -79,11 +181,13 @@ def write_summary_md(
     if per_class:
         lines.append("## Per-Class Metrics")
         lines.append("")
-        lines.append("| class_id | class_name | tp | fp | fn | precision | recall | f1 | mean_iou | mean_obb_iou |")
-        lines.append("|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+        lines.append(
+            "| class_id | class_name | tp | fp | fn | precision | recall | f1 | mean_iou | mean_obb_iou | ap_50 | ap_50_95 |"
+        )
+        lines.append("|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
         for _, metrics in sorted(per_class.items(), key=lambda item: int(item[0])):
             lines.append(
-                "| {class_id} | {class_name} | {tp} | {fp} | {fn} | {precision} | {recall} | {f1} | {mean_iou} | {mean_obb_iou} |".format(
+                "| {class_id} | {class_name} | {tp} | {fp} | {fn} | {precision} | {recall} | {f1} | {mean_iou} | {mean_obb_iou} | {ap_50} | {ap_50_95} |".format(
                     class_id=metrics.get("class_id", ""),
                     class_name=metrics.get("class_name", ""),
                     tp=metrics.get("tp", ""),
@@ -96,6 +200,8 @@ def write_summary_md(
                     mean_obb_iou=(
                         _format_value(metrics.get("mean_obb_iou", "")) if "mean_obb_iou" in metrics else ""
                     ),
+                    ap_50=_format_value(metrics.get("ap_50", "")) if "ap_50" in metrics else "",
+                    ap_50_95=_format_value(metrics.get("ap_50_95", "")) if "ap_50_95" in metrics else "",
                 )
             )
         lines.append("")

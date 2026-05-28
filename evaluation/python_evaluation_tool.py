@@ -23,20 +23,24 @@ from evaluation.evaluation_core.parsers import (
     validate_prediction_contract,
 )
 from evaluation.evaluation_core.schemas import EvaluationError
-from evaluation.evaluation_core.report import write_per_sample_csv, write_summary_json, write_summary_md
+from evaluation.evaluation_core.report import print_result_tables, write_per_sample_csv, write_summary_json, write_summary_md
 
 
 METRIC_REFERENCES = {
     "detection": (
-        "MVP metric reference: COCO/YOLO-style class-aware greedy IoU@0.50 matching. "
-        "This tool intentionally does not implement full COCO mAP@[.50:.95] in v1."
+        "COCO/YOLO-style class-aware greedy matching with AP metrics: "
+        "mAP@0.50 and mAP@0.50:0.95 (10 IoU thresholds, 101-point interpolation). "
+        "mAP averages classes with at least one GT object in the matched sample. "
+        "Also reports precision/recall/F1 and mean IoU at the configured --iou-thres."
     ),
     "obb_detection": (
-        "MVP metric reference: Ultralytics OBB validation concept with class-aware polygon IoU@0.50 matching. "
-        "This tool intentionally does not implement full OBB mAP in v1."
+        "Ultralytics-style OBB validation with class-aware polygon matching and AP metrics: "
+        "mAP@0.50 and mAP@0.50:0.95 (10 IoU thresholds, 101-point interpolation). "
+        "mAP averages classes with at least one GT object in the matched sample. "
+        "Also reports precision/recall/F1 and mean polygon IoU at the configured --iou-thres."
     ),
     "keypoint_2d": (
-        "MVP metric reference: MMPose-style EPE/MPJPE, NME, and PCK for 2D keypoints."
+        "MMPose-style EPE/MPJPE, NME, and PCK for 2D keypoints."
     ),
 }
 
@@ -50,6 +54,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--iou-thres", type=float, default=0.50, help="IoU threshold for detection and OBB matching")
     parser.add_argument("--pck-thres", type=float, default=0.05, help="Normalized PCK threshold for keypoints")
     parser.add_argument("--strict", action="store_true", help="Enable strict sample matching and validation behavior")
+    parser.add_argument("--export-json", action="store_true", help="Export summary.json")
+    parser.add_argument("--export-csv", action="store_true", help="Export per_sample.csv")
     return parser.parse_args()
 
 
@@ -73,7 +79,24 @@ def _task_from_dataset(dataset_meta: dict[str, Any], ground_truth: dict[str, Any
     raise EvaluationError("Unsupported task: missing task in dataset metadata")
 
 
-def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
+def export_reports(
+    out_dir: Path,
+    summary: dict[str, Any],
+    per_sample_rows: list[dict[str, Any]],
+    *,
+    export_json: bool,
+    export_csv: bool,
+) -> list[Path]:
+    ensure_output_dir(out_dir)
+    output_paths = [write_summary_md(out_dir, summary, per_sample_rows)]
+    if export_json:
+        output_paths.append(write_summary_json(out_dir, summary))
+    if export_csv:
+        output_paths.append(write_per_sample_csv(out_dir, per_sample_rows))
+    return output_paths
+
+
+def run_evaluation(args: argparse.Namespace) -> tuple[dict[str, Any], list[dict[str, Any]], list[Path]]:
     dataset_dir = Path(args.dataset)
     prediction_path = Path(args.prediction)
     out_dir = Path(args.out)
@@ -142,18 +165,21 @@ def run_evaluation(args: argparse.Namespace) -> dict[str, Any]:
     per_sample_row = {"sample_id": sample_id, **metrics.sample_metrics}
     per_sample_rows = [per_sample_row]
 
-    ensure_output_dir(out_dir)
-    write_summary_json(out_dir, summary)
-    write_per_sample_csv(out_dir, per_sample_rows)
-    write_summary_md(out_dir, summary, per_sample_rows)
+    output_paths = export_reports(
+        out_dir=out_dir,
+        summary=summary,
+        per_sample_rows=per_sample_rows,
+        export_json=bool(args.export_json),
+        export_csv=bool(args.export_csv),
+    )
 
-    return summary
+    return summary, per_sample_rows, output_paths
 
 
 def main() -> int:
     args = parse_args()
     try:
-        summary = run_evaluation(args)
+        summary, per_sample_rows, output_paths = run_evaluation(args)
     except EvaluationError as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 2
@@ -161,10 +187,12 @@ def main() -> int:
         print(f"[ERROR] Unexpected failure: {exc}", file=sys.stderr)
         return 3
 
-    print("Evaluation completed")
-    print(f"dataset_name: {summary.get('dataset_name')}")
-    print(f"task: {summary.get('task')}")
-    print(f"sample_id: {summary.get('sample_id')}")
+    print_result_tables(summary, per_sample_rows)
+
+    print("\nReport files")
+    for output_path in output_paths:
+        print(f"- {output_path}")
+
     return 0
 
 
