@@ -12,6 +12,9 @@ TASK_TO_RESULT_TYPE = {
     "keypoint_2d": "Keypoints",
 }
 
+PREDICTION_ENTRY_SCHEMA_VERSION = "drpai_embedded_prediction_entry_v1"
+PREDICTION_SET_SCHEMA_VERSION = "drpai_embedded_prediction_set_v1"
+
 
 def expected_result_type(task: str) -> str:
     if task not in TASK_TO_RESULT_TYPE:
@@ -97,6 +100,102 @@ def validate_prediction_contract(
                 "Class ID mismatch: prediction labels not found in GT classes: "
                 + ", ".join(str(v) for v in invalid_ids)
             )
+
+
+def _normalize_prediction_set_entry(
+    prediction_set: dict[str, Any],
+    entry: dict[str, Any],
+    entry_index: int,
+) -> dict[str, Any]:
+    common_inference = prediction_set.get("inference")
+    if not isinstance(common_inference, dict):
+        raise EvaluationError("Prediction set JSON missing inference object")
+
+    prediction_id = entry.get("prediction_id")
+    image_path = entry.get("image_path")
+    latency_ms = entry.get("latency_ms")
+    result = entry.get("result")
+
+    if not isinstance(prediction_id, str):
+        raise EvaluationError(f"Prediction entry #{entry_index} missing prediction_id")
+    if not isinstance(image_path, str):
+        raise EvaluationError(f"Prediction entry #{entry_index} missing image_path")
+    if not isinstance(latency_ms, dict):
+        raise EvaluationError(f"Prediction entry #{entry_index} missing latency_ms object")
+    if not isinstance(result, dict):
+        raise EvaluationError(f"Prediction entry #{entry_index} missing result object")
+
+    inference = dict(common_inference)
+    inference.pop("source", None)
+    inference["image_path"] = image_path
+
+    normalized: dict[str, Any] = {
+        "schema_version": PREDICTION_ENTRY_SCHEMA_VERSION,
+        "prediction_id": prediction_id,
+        "inference": inference,
+        "latency_ms": latency_ms,
+        "result_type": prediction_set.get("result_type"),
+        "result": result,
+    }
+
+    sample_id = entry.get("sample_id")
+    if isinstance(sample_id, str) and sample_id:
+        normalized["sample_id"] = sample_id
+
+    return normalized
+
+
+def prediction_set_entries(prediction_set: dict[str, Any]) -> list[dict[str, Any]]:
+    entries = prediction_set.get("predictions")
+    if not isinstance(entries, list) or not entries:
+        raise EvaluationError("Prediction set JSON missing predictions array")
+
+    normalized: list[dict[str, Any]] = []
+    for index, entry in enumerate(entries, start=1):
+        if not isinstance(entry, dict):
+            raise EvaluationError(f"Prediction entry #{index} must be an object")
+        normalized.append(_normalize_prediction_set_entry(prediction_set, entry, index))
+    return normalized
+
+
+def validate_prediction_set_contract(
+    prediction: dict[str, Any],
+    task: str,
+    class_map: dict[int, str],
+) -> None:
+    if prediction.get("schema_version") != PREDICTION_SET_SCHEMA_VERSION:
+        raise EvaluationError(
+            f"Unsupported schema_version: {prediction.get('schema_version')}. "
+            f"Expected '{PREDICTION_SET_SCHEMA_VERSION}'."
+        )
+    if not isinstance(prediction.get("inference"), dict):
+        raise EvaluationError("Prediction set JSON missing inference object")
+    if not isinstance(prediction["inference"].get("model_name"), str):
+        raise EvaluationError("Prediction set JSON missing model_name")
+    if not isinstance(prediction.get("result_type"), str):
+        raise EvaluationError("Prediction set JSON missing result_type")
+
+    expected = expected_result_type(task)
+    if prediction.get("result_type") != expected:
+        raise EvaluationError(
+            f"Unsupported result_type: {prediction.get('result_type')}. "
+            f"Task '{task}' expects '{expected}'."
+        )
+
+    entries = prediction_set_entries(prediction)
+    prediction_count = prediction.get("prediction_count")
+    if not isinstance(prediction_count, int):
+        raise EvaluationError("Prediction set JSON missing prediction_count")
+    if prediction_count != len(entries):
+        raise EvaluationError(
+            f"Prediction set JSON prediction_count={prediction_count} but contains {len(entries)} predictions"
+        )
+
+    for index, entry in enumerate(entries, start=1):
+        try:
+            validate_prediction_contract(entry, task, class_map)
+        except EvaluationError as exc:
+            raise EvaluationError(f"Invalid prediction entry #{index}: {exc}") from exc
 
 
 def _parse_bbox_xyxy(raw: Any) -> list[float]:

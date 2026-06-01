@@ -37,7 +37,7 @@ The script:
 ### Common arguments
 
 - `--dataset` (required): path to one dataset folder containing `dataset_meta.json`, `ground_truth.json`, and `images/`
-- `--prediction` (required): path to one prediction JSON file (offline stub input for current development phase)
+- `--prediction` (required): path to one multi-image prediction set JSON file
 - `--out` (required): output report directory
 - `--conf-thres` (optional, default `0.25`): confidence threshold for prediction filtering
 - `--iou-thres` (optional, default `0.50`): IoU threshold used by detection and OBB matching
@@ -47,6 +47,8 @@ The script:
 - `--export-csv` (optional): export `per_sample.csv` (disabled by default)
 
 The evaluator also prints result tables directly in the terminal for quick visibility during execution.
+
+Prediction set files use `schema_version: drpai_embedded_prediction_set_v1` and a top-level `predictions` array. The evaluator evaluates each image entry independently, then aggregates the per-image results so matching never crosses image boundaries.
 
 ## 3. Run the evaluation:
 
@@ -171,7 +173,7 @@ Detection / OBB metrics:
 - `mAP@0.50` (`map_50`): Mean AP across classes at IoU=0.50.
 - `mAP@0.50:0.95` (`map_50_95`): Mean AP across classes averaged over IoU thresholds `0.50, 0.55, ..., 0.95`.
 - `ap_50` / `ap_50_95` (per-class): Class-wise AP values at IoU=0.50 and IoU range `0.50:0.95`.
-- For single-sample evaluation, `map_50` and `map_50_95` are averaged over classes that have at least one GT object in the matched sample.
+- `map_50` and `map_50_95` are aggregated across the prediction set, with each image evaluated independently before summary metrics are combined.
 
 Keypoint metrics:
 

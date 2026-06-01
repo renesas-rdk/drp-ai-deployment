@@ -33,6 +33,44 @@ def _prediction_fallback_key(prediction: dict[str, Any]) -> str | None:
     return _basename_without_ext(image_path)
 
 
+def _prediction_fallback_keys(prediction: dict[str, Any]) -> list[str]:
+    fallback_key = _prediction_fallback_key(prediction)
+    if fallback_key is None:
+        return []
+    return [fallback_key]
+
+
+def _sample_fallback_keys(sample: dict[str, Any]) -> set[str]:
+    keys: set[str] = set()
+    sample_id = sample.get("sample_id")
+    if isinstance(sample_id, str) and sample_id:
+        keys.add(sample_id)
+
+    image = sample.get("image")
+    if isinstance(image, dict):
+        image_path = image.get("path")
+        if isinstance(image_path, str) and image_path:
+            keys.add(_basename_without_ext(image_path))
+
+    return keys
+
+
+def _unique_sample_key_index(samples: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    index: dict[str, dict[str, Any]] = {}
+    duplicates: set[str] = set()
+
+    for sample in samples:
+        for key in _sample_fallback_keys(sample):
+            if key in index:
+                duplicates.add(key)
+            else:
+                index[key] = sample
+
+    for key in duplicates:
+        index.pop(key, None)
+    return index
+
+
 def _prediction_signature(prediction: dict[str, Any]) -> tuple[int, Counter[int]]:
     result = prediction.get("result")
     if not isinstance(result, dict):
@@ -104,13 +142,17 @@ def match_prediction_to_gt_sample(
     if pred_sample_id and pred_sample_id in sample_index:
         return sample_index[pred_sample_id], warnings
 
-    fallback_key = _prediction_fallback_key(prediction)
-    if fallback_key and fallback_key in sample_index:
-        return sample_index[fallback_key], warnings
+    fallback_keys = _prediction_fallback_keys(prediction)
+    fallback_index = _unique_sample_key_index(gt_samples)
+    for fallback_key in fallback_keys:
+        if fallback_key in sample_index:
+            return sample_index[fallback_key], warnings
+        if fallback_key in fallback_index:
+            return fallback_index[fallback_key], warnings
 
     details = (
         "Cannot match prediction image to GT sample. "
-        f"sample_id='{pred_sample_id}', fallback_key='{fallback_key}'."
+        f"sample_id='{pred_sample_id}', fallback_keys='{fallback_keys}'."
     )
     if strict:
         raise EvaluationError(details)

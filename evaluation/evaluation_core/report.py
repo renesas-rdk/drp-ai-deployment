@@ -63,6 +63,7 @@ def print_result_tables(summary: dict[str, Any], per_sample_rows: list[dict[str,
             rows=[
                 ["dataset_name", summary.get("dataset_name")],
                 ["task", summary.get("task")],
+                ["sample_count", summary.get("sample_count")],
                 ["sample_id", summary.get("sample_id")],
                 ["prediction_file", summary.get("prediction_file")],
             ],
@@ -157,7 +158,8 @@ def write_summary_md(
     lines.append(f"- Task: `{summary.get('task')}`")
     lines.append(f"- Target model: `{summary.get('target_model')}`")
     lines.append(f"- Prediction file: `{summary.get('prediction_file')}`")
-    lines.append(f"- Matched sample: `{summary.get('sample_id')}`")
+    lines.append(f"- Sample count: `{summary.get('sample_count')}`")
+    lines.append(f"- Matched samples: `{summary.get('sample_id')}`")
     lines.append("")
 
     thresholds = summary.get("thresholds", {})
@@ -238,6 +240,10 @@ def write_summary_md(
         lines.append("## Metric Reference")
         lines.append("")
         lines.append(metric_reference)
+        metrics_note = summary.get("metrics_note")
+        if metrics_note:
+            lines.append("")
+            lines.append(str(metrics_note))
         lines.append("")
 
     with path.open("w", encoding="utf-8") as f:
