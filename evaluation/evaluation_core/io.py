@@ -31,10 +31,14 @@ def load_ground_truth(dataset_dir: Path) -> dict[str, Any]:
 
 
 def load_prediction_from_file(prediction_path: Path) -> dict[str, Any]:
-    # TODO(embedded-server): --prediction is an offline stub input for evaluator development.
-    # Replace this file-based prediction source with board/server communication when
-    # the embedded inference runner/server is available.
     return _load_json(prediction_path, "prediction JSON")
+
+
+def save_json(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+        f.write("\n")
 
 
 def ensure_output_dir(output_dir: Path) -> None:

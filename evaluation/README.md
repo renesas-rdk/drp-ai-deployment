@@ -1,183 +1,136 @@
 # Evaluation Tool
 
-This folder contains the Host PC evaluation tool for validating DRP-AI prediction JSON files against ground truth datasets.
+This folder contains the Host PC evaluation tool for validating embedded-board DRP-AI predictions against ground truth datasets.
 
-The evaluator is designed for offline development:
+The public evaluator flow is:
 
-- Input ground trust: `datasets_ground_truth/<dataset_name>/`
-- Output reports: `reports/<run_name>/`
+1. Load `datasets_ground_truth/<dataset_name>/`.
+2. Send each image to an embedded inference ROS2 node.
+3. Save the returned prediction set as `reports/<run_name>/embedded_prediction_set.json`.
+4. Validate the prediction set contract.
+5. Run the existing metric calculation and write reports.
 
-## 1. Folder structure
+Ground-truth labels and annotations are never sent to the embedded board.
 
-```bash
+## Folder structure
+
+```text
 evaluation/
-├── __init__.py
+├── communication/                    # Host PC ROS2 client
+├── evaluation_core/                  # IO, parsing, matching, reports
+├── metrics/                          # Detection, OBB, keypoint metrics
 ├── README.md
-├── python_evaluation_tool.py          <--- Evaluation tool
-├── evaluation_core/
-│   ├── __init__.py
-│   ├── io.py
-│   ├── matching.py
-│   ├── parsers.py
-│   ├── report.py
-│   └── schemas.py
-└── metrics/
-    ├── __init__.py
-    ├── metrics_detection.py           <--- IoU-based detection metrics
-    ├── metrics_keypoint.py            <--- EPE / NME / PCK metrics
-    └── metrics_obb.py                 <--- polygon IoU OBB metrics
+└── python_evaluation_tool.py
 ```
 
-## 2. Evaluation CLI
-
-The script:
-
-- `evaluation/python_evaluation_tool.py`
-
-### Common arguments
-
-- `--dataset` (required): path to one dataset folder containing `dataset_meta.json`, `ground_truth.json`, and `images/`
-- `--prediction` (required): path to one multi-image prediction set JSON file
-- `--out` (required): output report directory
-- `--conf-thres` (optional, default `0.25`): confidence threshold for prediction filtering
-- `--iou-thres` (optional, default `0.50`): IoU threshold used by detection and OBB matching
-- `--pck-thres` (optional, default `0.05`): normalized threshold for keypoint PCK
-- `--strict` (optional): strict matching mode; fail if prediction cannot be matched to GT sample by `sample_id` or image basename
-- `--export-json` (optional): export `summary.json` (disabled by default)
-- `--export-csv` (optional): export `per_sample.csv` (disabled by default)
-
-The evaluator also prints result tables directly in the terminal for quick visibility during execution.
-
-Prediction set files use `schema_version: drpai_embedded_prediction_set_v1` and a top-level `predictions` array. The evaluator evaluates each image entry independently, then aggregates the per-image results so matching never crosses image boundaries.
-
-## 3. Run the evaluation:
-
-From repository root:
+## CLI
 
 ```bash
 python3 evaluation/python_evaluation_tool.py \
   --dataset <dataset_dir> \
-  --prediction <prediction_json> \
-  --out <output_dir>
+  --out <output_dir> \
+  --model <model_name> \
+  --model-path <compiled_model_path_on_board>
 ```
 
-### 3.1 YOLOv8 Detection (RPS)
+Common arguments:
+
+- `--dataset` (required): dataset folder containing `dataset_meta.json`, `ground_truth.json`, and `images/`
+- `--out` (required): output report directory
+- `--model` (required): `hrnetv2`, `mediapipe`, `yolov8_detect`, `yolov8_obb`, or `yolox`
+- `--model-path` (required): compiled model deployment folder path on the embedded board
+- `--model-key` (optional): model key from `apps/drpai_demo/models_config.yaml`
+- `--models-config` (optional): model config path visible to the embedded server
+- `--request-topic` (optional, default `/drpai_embedded_inference/request`): ROS2 `std_msgs/msg/String` command topic
+- `--response-topic` (optional, default `/drpai_embedded_inference/response`): ROS2 `std_msgs/msg/String` response topic
+- `--request-timeout` (optional, default `60.0`): ROS2 response timeout in seconds
+- `--save-visualizations` (optional): save per-image visualizations returned by the board
+- `--conf-thres`, `--iou-thres`, `--pck-thres`, `--strict`: metric controls
+- `--export-json` (optional): export `summary.json`
+- `--export-csv` (optional): export `per_sample.csv`
+
+The evaluator always writes `summary.md`. Use `--export-json` and `--export-csv` when machine-readable report files are needed.
+
+## ROS2 Transport
+
+(On RZ/V2H-RDK board) Start the embedded board node first:
+
+```bash
+python3 apps/embedded_inference_server/server_app.py
+```
+
+## Examples
+
+### YOLOv8 Detection
 
 ```bash
 python3 evaluation/python_evaluation_tool.py \
   --dataset datasets_ground_truth/yolov8_rps \
-  --prediction stubs/yolov8_detect_rps_game.prediction.json \
-  --out reports/yolov8_rps_eval
+  --out reports/yolov8_rps_eval \
+  --model yolov8_detect \
+  --model-path /home/ubuntu/models/yolov8_rps \
+  --model-key yolov8_rps
 ```
 
-### 3.2 YOLOX Detection (Hand BBox)
+### YOLOX Detection
 
 ```bash
 python3 evaluation/python_evaluation_tool.py \
   --dataset datasets_ground_truth/yolox_hand_bbox \
-  --prediction stubs/yolox_hand_2.prediction.json \
-  --out reports/yolox_hand_2_eval
+  --out reports/yolox_hand_eval \
+  --model yolox \
+  --model-path /home/ubuntu/models/yolox_hand_fhd_crop \
+  --model-key yolox_hand
 ```
 
-### 3.3 YOLOv8 OBB
+### YOLOv8 OBB
 
 ```bash
 python3 evaluation/python_evaluation_tool.py \
   --dataset datasets_ground_truth/yolov8_obb_soft_objects \
-  --prediction stubs/yolov8_obb_test.prediction.json \
-  --out reports/yolov8_obb_eval
+  --out reports/yolov8_obb_eval \
+  --model yolov8_obb \
+  --model-path /home/ubuntu/models/yolov8n_obb_soft_objects \
+  --model-key yolov8n_obb_soft_objects
 ```
 
-### 3.4 HRNetV2 Keypoints
+### HRNetV2 Keypoints
 
 ```bash
 python3 evaluation/python_evaluation_tool.py \
   --dataset datasets_ground_truth/hrnetv2_hand_keypoints \
-  --prediction stubs/hrnetv2_hand_2.prediction.json \
-  --out reports/hrnetv2_hand_2_eval
+  --out reports/hrnetv2_eval \
+  --model hrnetv2 \
+  --model-path /home/ubuntu/models/hrnetv2_hands_fhd_crop
 ```
 
-### 3.5 MediaPipe Keypoints
+### MediaPipe Keypoints
 
 ```bash
 python3 evaluation/python_evaluation_tool.py \
   --dataset datasets_ground_truth/mediapipe_hand_keypoints \
-  --prediction stubs/mediapipe_hand_2.prediction.json \
-  --out reports/mediapipe_hand_2_eval
+  --out reports/mediapipe_eval \
+  --model mediapipe \
+  --model-path /home/ubuntu/models/mp_handlandmark_fhd_crop
 ```
 
-### 3.6 Strict mode example
+## Output
 
-```bash
-python3 evaluation/python_evaluation_tool.py \
-  --dataset datasets_ground_truth/yolox_hand_bbox \
-  --prediction stubs/yolox_hand_2.prediction.json \
-  --out reports/yolox_hand_2_eval_strict \
-  --strict
-```
-
-## 5. Output folder structure
-
-Each run always writes:
-
-```bash
+```text
 reports/<run_name>/
-└── summary.md         # Markdown summary report
+├── embedded_prediction_set.json
+├── summary.md
+├── summary.json                     # only with --export-json
+├── per_sample.csv                   # only with --export-csv
+└── visualizations/                  # only with --save-visualizations
 ```
 
-If enabled with export flags, it also writes:
+The prediction set uses `schema_version: drpai_embedded_prediction` and a top-level `predictions` array. The evaluator evaluates each image entry independently, then aggregates per-image results so matching never crosses image boundaries.
 
-```bash
-reports/<run_name>/
-├── summary.json       # JSON summary report (with --export-json)
-└── per_sample.csv     # CSV report (with --export-csv)
-```
+Offline prediction-set stubs under `stubs/evaluation_test/` remain development fixtures for internal regression checks, but they are no longer public CLI inputs.
 
-`summary.json` includes:
+## Metrics
 
-- dataset and model info
-- selected task
-- thresholds
-- overall metrics
-- per-class metrics (detection / OBB)
-- per-keypoint metrics (keypoint task)
-- warnings
+Detection / OBB metrics include TP, FP, FN, precision, recall, F1, mean IoU or mean OBB IoU, `map_50`, `map_50_95`, and per-class AP.
 
-## 6. Evaluation Results
-
-Evaluation settings default:
-
-- `conf_thres=0.25`
-- `iou_thres=0.50`
-- `pck_thres=0.05`
-- `strict=false`
-
-Quality label rules:
-
-| Task            | Good Condition                   | Otherwise |
-| --------------- | -------------------------------- | --------- |
-| Detection / OBB | F1 >= 0.90 and Mean IoU >= 0.80  | Bad       |
-| Keypoint        | PCK >= 0.80 and Mean NME <= 0.05 | Bad       |
-
-### Metrics Quick Guide
-
-Detection / OBB metrics:
-
-- `TP` (True Positive): Correctly detected objects. Higher is better.
-- `FP` (False Positive): Predicted objects that are wrong. Lower is better.
-- `FN` (False Negative): Ground-truth objects the model missed. Lower is better.
-- `Precision = TP / (TP + FP)`: How many predicted objects are correct. Higher is better.
-- `Recall = TP / (TP + FN)`: How many real objects are found. Higher is better.
-- `F1`: Balance of Precision and Recall. Higher is better.
-- `Mean IoU` / `Mean OBB IoU`: Average overlap quality between prediction and ground truth. Higher is better.
-- `mAP@0.50` (`map_50`): Mean AP across classes at IoU=0.50.
-- `mAP@0.50:0.95` (`map_50_95`): Mean AP across classes averaged over IoU thresholds `0.50, 0.55, ..., 0.95`.
-- `ap_50` / `ap_50_95` (per-class): Class-wise AP values at IoU=0.50 and IoU range `0.50:0.95`.
-- `map_50` and `map_50_95` are aggregated across the prediction set, with each image evaluated independently before summary metrics are combined.
-
-Keypoint metrics:
-
-- `Mean EPE (px)`: Average keypoint distance error in pixels. Lower is better.
-- `Mean NME`: EPE normalized by object size (scale-independent error). Lower is better.
-- `Mean PCK`: Percentage of keypoints within an allowed error threshold. Higher is better.
-- `EPE Range` / `PCK Range`: Shows best-to-worst variation across samples; large range means unstable performance.
+Keypoint metrics include mean EPE in pixels, mean NME, PCK, and per-keypoint pixel error.

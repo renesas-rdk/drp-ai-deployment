@@ -12,8 +12,8 @@ TASK_TO_RESULT_TYPE = {
     "keypoint_2d": "Keypoints",
 }
 
-PREDICTION_ENTRY_SCHEMA_VERSION = "drpai_embedded_prediction_entry_v1"
-PREDICTION_SET_SCHEMA_VERSION = "drpai_embedded_prediction_set_v1"
+PREDICTION_ENTRY_SCHEMA_VERSION = "drpai_embedded_prediction_entry"
+PREDICTION_SET_SCHEMA_VERSION = "drpai_embedded_prediction"
 
 
 def expected_result_type(task: str) -> str:
