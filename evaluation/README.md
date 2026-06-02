@@ -12,6 +12,10 @@ The public evaluator flow is:
 
 Ground-truth labels and annotations are never sent to the embedded board.
 
+## Prerequisite
+
+Target [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/index.html) running on Ubuntu 24.04 LTS and the RZ/V2H RDK.
+
 ## Folder structure
 
 ```text
@@ -53,9 +57,15 @@ The evaluator always writes `summary.md`. Use `--export-json` and `--export-csv`
 
 ## ROS2 Transport
 
-(On RZ/V2H-RDK board) Start the embedded board node first:
+(On RZ/V2H-RDK board) 
+
+Start the embedded board node first, detail environment setup and run step, please go to embedded_inference_server [README](apps/embedded_inference_server/README.md)
+
+(On Ubuntu Host PC)
 
 ```bash
+source /opt/ros/jazzy/setup.bash
+
 python3 apps/embedded_inference_server/server_app.py
 ```
 

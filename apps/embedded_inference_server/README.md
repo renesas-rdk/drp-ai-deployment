@@ -4,15 +4,101 @@ This app runs on the embedded board and exposes single-image DRP-AI inference ov
 
 The node handles one active evaluation session at a time. The Host PC publishes JSON commands to a `std_msgs/msg/String` request topic, the board app appends each prediction, and the response topic returns one `drpai_embedded_prediction` payload when the session result is requested.
 
+## Prerequisite
+
+Target [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/index.html) running on Ubuntu 24.04 LTS and the RZ/V2H RDK.
+
+## Environment setup (RZV2H-RDK board)
+
+On Ubuntu/Debian, based on PEP 668, the system Python environment is protected from direct `pip` installations to avoid breaking OS packages. It is recommended to use a virtual environment for installing Python packages.
+
+If you already have Python 3.12 and `pyenv` installed, activate the environment:
+
+```bash
+source ~/.bashrc
+pyenv local 3.12.3
+python -m venv .venv
+source .venv/bin/activate
+```
+
+For a first-time setup, follow these steps:
+
+1. Install build dependencies:
+
+```bash
+sudo apt update
+sudo apt install -y build-essential curl git \
+  libssl-dev zlib1g-dev libbz2-dev libreadline-dev libsqlite3-dev \
+  libncursesw5-dev xz-utils tk-dev libxml2-dev libxmlsec1-dev \
+  libffi-dev liblzma-dev ca-certificates
+```
+
+2. Install `pyenv`:
+
+```bash
+curl https://pyenv.run | bash
+```
+
+Add the following to `~/.bashrc`:
+
+```bash
+export PYENV_ROOT="$HOME/.pyenv"
+export PATH="$PYENV_ROOT/bin:$PATH"
+eval "$(pyenv init -)"
+```
+
+Reload the shell:
+
+```bash
+source ~/.bashrc
+```
+
+3. Install Python 3.8:
+
+```bash
+pyenv install 3.12.3
+```
+
+4. Use Python 3.8 for a project:
+
+```bash
+pyenv local 3.12.3
+```
+
+5. Create and activate a virtual environment:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python --version
+python3 -m pip install ../*.whl
+pip install opencv-python==4.10.0.84
+```
+
+This keeps Python 3.12 isolated from the system OS package.
+
 ## Start
 
 Source ROS2, then run from repository root on the embedded board:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-source ./install/setup.bash
 
 python3 apps/embedded_inference_server/server_app.py
+```
+Optional custom model config:
+
+```bash
+python3 apps/embedded_inference_server/server_app.py \
+  --models-config /home/ubuntu/models_config.yaml
+```
+
+Optional topic remapping-style configuration:
+
+```bash
+python3 apps/embedded_inference_server/server_app.py \
+  --request-topic /drpai_embedded_inference/request \
+  --response-topic /drpai_embedded_inference/response
 ```
 
 ## Topics
