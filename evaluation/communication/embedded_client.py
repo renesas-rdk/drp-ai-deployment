@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import threading
 import time
 import uuid
@@ -15,6 +16,14 @@ from evaluation.evaluation_core.schemas import EvaluationError
 
 DEFAULT_REQUEST_TOPIC = "/drpai_embedded_inference/request"
 DEFAULT_RESPONSE_TOPIC = "/drpai_embedded_inference/response"
+DEFAULT_ROS_DOMAIN_ID = "0"
+DEFAULT_ROS_AUTOMATIC_DISCOVERY_RANGE = "SUBNET"
+
+
+def configure_default_ros_environment() -> None:
+    os.environ.setdefault("ROS_DOMAIN_ID", DEFAULT_ROS_DOMAIN_ID)
+    os.environ.setdefault("ROS_AUTOMATIC_DISCOVERY_RANGE", DEFAULT_ROS_AUTOMATIC_DISCOVERY_RANGE)
+    os.environ.pop("ROS_LOCALHOST_ONLY", None)
 
 
 @dataclass(frozen=True)
@@ -80,6 +89,7 @@ class EmbeddedInferenceRosClient:
         response_topic: str = DEFAULT_RESPONSE_TOPIC,
         timeout: float,
     ) -> None:
+        configure_default_ros_environment()
         try:
             import rclpy
             from rclpy.executors import SingleThreadedExecutor
@@ -110,10 +120,33 @@ class EmbeddedInferenceRosClient:
         )
         self._responses: dict[str, dict[str, Any]] = {}
         self._condition = threading.Condition()
+        self._request_topic = self._publisher.topic_name
+        self._response_topic = self._subscription.topic_name
 
-        deadline = time.monotonic() + min(self._timeout, 2.0)
-        while self._publisher.get_subscription_count() == 0 and time.monotonic() < deadline:
+    def _graph_counts(self) -> dict[str, int]:
+        return {
+            "request_subscribers": self._publisher.get_subscription_count(),
+            "response_publishers": self._node.count_publishers(self._response_topic),
+        }
+
+    def _wait_for_graph_ready(self, command: str) -> None:
+        deadline = time.monotonic() + self._timeout
+        counts = self._graph_counts()
+        while (
+            (counts["request_subscribers"] == 0 or counts["response_publishers"] == 0)
+            and time.monotonic() < deadline
+        ):
             self._executor.spin_once(timeout_sec=0.05)
+            counts = self._graph_counts()
+
+        if counts["request_subscribers"] == 0 or counts["response_publishers"] == 0:
+            raise EvaluationError(
+                f"ROS2 discovery did not find embedded board endpoints before sending '{command}'. "
+                f"request_topic='{self._request_topic}' subscribers={counts['request_subscribers']}; "
+                f"response_topic='{self._response_topic}' publishers={counts['response_publishers']}. "
+                "Check ROS_DOMAIN_ID, ROS_LOCALHOST_ONLY, network reachability, DDS/firewall settings, "
+                "and that the embedded server is running with matching topic names."
+            )
 
     def close(self) -> None:
         self._executor.remove_node(self._node)
@@ -136,6 +169,7 @@ class EmbeddedInferenceRosClient:
             self._condition.notify_all()
 
     def request(self, command: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        self._wait_for_graph_ready(command)
         request_id = uuid.uuid4().hex
         message = self._string_type()
         message.data = json.dumps(
@@ -167,7 +201,7 @@ class EmbeddedInferenceRosClient:
 
         raise EvaluationError(
             f"Timed out waiting for embedded board ROS2 response to '{command}' "
-            f"on topic '{self._subscription.topic_name}'"
+            f"on topic '{self._response_topic}'. ROS2 graph counts at timeout: {self._graph_counts()}"
         )
 
     def health(self) -> dict[str, Any]:

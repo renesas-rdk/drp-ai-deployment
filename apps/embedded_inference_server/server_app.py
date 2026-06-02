@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import os
 import sys
 import tempfile
 import traceback
@@ -16,6 +17,14 @@ if __package__ in {None, ""}:
 
 DEFAULT_REQUEST_TOPIC = "/drpai_embedded_inference/request"
 DEFAULT_RESPONSE_TOPIC = "/drpai_embedded_inference/response"
+DEFAULT_ROS_DOMAIN_ID = "0"
+DEFAULT_ROS_AUTOMATIC_DISCOVERY_RANGE = "SUBNET"
+
+
+def configure_default_ros_environment() -> None:
+    os.environ.setdefault("ROS_DOMAIN_ID", DEFAULT_ROS_DOMAIN_ID)
+    os.environ.setdefault("ROS_AUTOMATIC_DISCOVERY_RANGE", DEFAULT_ROS_AUTOMATIC_DISCOVERY_RANGE)
+    os.environ.pop("ROS_LOCALHOST_ONLY", None)
 
 
 @dataclass
@@ -68,6 +77,7 @@ class SessionState:
 
 class EmbeddedInferenceRosNode:
     def __init__(self, *, request_topic: str, response_topic: str, models_config: str | None) -> None:
+        configure_default_ros_environment()
         import rclpy
         from std_msgs.msg import String
 
@@ -79,9 +89,17 @@ class EmbeddedInferenceRosNode:
         qos_depth = 10
         self.publisher = self.node.create_publisher(String, response_topic, qos_depth)
         self.subscription = self.node.create_subscription(String, request_topic, self._handle_request, qos_depth)
+        self._request_topic = self.subscription.topic_name
+        self._response_topic = self.publisher.topic_name
 
-        self.node.get_logger().info(f"Embedded inference ROS2 node listening on {self.subscription.topic_name}")
-        self.node.get_logger().info(f"Embedded inference ROS2 node publishing on {self.publisher.topic_name}")
+        self.node.get_logger().info(f"Embedded inference ROS2 node listening on {self._request_topic}")
+        self.node.get_logger().info(f"Embedded inference ROS2 node publishing on {self._response_topic}")
+
+    def _graph_summary(self) -> str:
+        return (
+            f"request_publishers={self.node.count_publishers(self._request_topic)}, "
+            f"response_subscribers={self.publisher.get_subscription_count()}"
+        )
 
     @staticmethod
     def _safe_file_stem(value: str) -> str:
@@ -101,6 +119,7 @@ class EmbeddedInferenceRosNode:
             body["detail"] = detail
         msg.data = json.dumps(body, separators=(",", ":"))
         self.publisher.publish(msg)
+        self.node.get_logger().info(f"Sent response request_id={request_id} ok={ok}; {self._graph_summary()}")
 
     def _handle_request(self, msg: Any) -> None:
         request_id: str | None = None
@@ -119,12 +138,14 @@ class EmbeddedInferenceRosNode:
             if not isinstance(payload, dict):
                 raise ValueError("payload must be an object")
 
+            self.node.get_logger().info(f"Received command={command} request_id={request_id}; {self._graph_summary()}")
             response_payload = self._dispatch(command, payload)
             self._response(request_id, True, response_payload)
         except json.JSONDecodeError as exc:
+            self.node.get_logger().error(f"Malformed JSON request; {self._graph_summary()}")
             self._response(request_id, False, error="Malformed JSON request", detail=str(exc))
         except Exception as exc:
-            self.node.get_logger().error(f"Request failure: {exc}")
+            self.node.get_logger().error(f"Request failure: {exc}; {self._graph_summary()}")
             self._response(request_id, False, error=str(exc), detail=traceback.format_exc())
 
     def _dispatch(self, command: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -283,6 +304,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    configure_default_ros_environment()
     try:
         import rclpy
     except ImportError:
