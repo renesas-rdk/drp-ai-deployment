@@ -59,17 +59,23 @@ The evaluator always writes `summary.md`. Use `--export-json` and `--export-csv`
 
 (On RZ/V2H-RDK board) 
 
-Start the embedded board node first, detail environment setup and run step, please go to embedded_inference_server [README](apps/embedded_inference_server/README.md)
+Start the embedded board node first, detail environment setup and run step, please go to embedded_inference_server [README](../apps/embedded_inference_server/README.md)
 
 (On Ubuntu Host PC)
+
+Source your ROS2 environment before running the evaluator:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 
-python3 apps/embedded_inference_server/server_app.py
+python3 evaluation/python_evaluation_tool.py \
+  --dataset <dataset_dir> \
+  --out <output_dir> \
+  --model <model_name> \
+  --model-path <compiled_model_path_on_board>
 ```
 
-## Examples
+Please refer to the following sample run commands for each model:
 
 ### YOLOv8 Detection
 
@@ -139,8 +145,41 @@ The prediction set uses `schema_version: drpai_embedded_prediction` and a top-le
 
 Offline prediction-set stubs under `stubs/evaluation_test/` remain development fixtures for internal regression checks, but they are no longer public CLI inputs.
 
-## Metrics
+## Evaluation Results
 
-Detection / OBB metrics include TP, FP, FN, precision, recall, F1, mean IoU or mean OBB IoU, `map_50`, `map_50_95`, and per-class AP.
+Evaluation settings default:
 
-Keypoint metrics include mean EPE in pixels, mean NME, PCK, and per-keypoint pixel error.
+- `conf_thres=0.25`
+- `iou_thres=0.50`
+- `pck_thres=0.05`
+- `strict=false`
+
+Quality label rules:
+
+| Task            | Good Condition                   | Otherwise |
+| --------------- | -------------------------------- | --------- |
+| Detection / OBB | F1 >= 0.90 and Mean IoU >= 0.80  | Bad       |
+| Keypoint        | PCK >= 0.80 and Mean NME <= 0.05 | Bad       |
+
+### Metrics Quick Guide
+
+Detection / OBB metrics:
+
+- `TP` (True Positive): Correctly detected objects. Higher is better.
+- `FP` (False Positive): Predicted objects that are wrong. Lower is better.
+- `FN` (False Negative): Ground-truth objects the model missed. Lower is better.
+- `Precision = TP / (TP + FP)`: How many predicted objects are correct. Higher is better.
+- `Recall = TP / (TP + FN)`: How many real objects are found. Higher is better.
+- `F1`: Balance of Precision and Recall. Higher is better.
+- `Mean IoU` / `Mean OBB IoU`: Average overlap quality between prediction and ground truth. Higher is better.
+- `mAP@0.50` (`map_50`): Mean AP across classes at IoU=0.50.
+- `mAP@0.50:0.95` (`map_50_95`): Mean AP across classes averaged over IoU thresholds `0.50, 0.55, ..., 0.95`.
+- `ap_50` / `ap_50_95` (per-class): Class-wise AP values at IoU=0.50 and IoU range `0.50:0.95`.
+- `map_50` and `map_50_95` are aggregated across the prediction set, with each image evaluated independently before summary metrics are combined.
+
+Keypoint metrics:
+
+- `Mean EPE (px)`: Average keypoint distance error in pixels. Lower is better.
+- `Mean NME`: EPE normalized by object size (scale-independent error). Lower is better.
+- `Mean PCK`: Percentage of keypoints within an allowed error threshold. Higher is better.
+- `EPE Range` / `PCK Range`: Shows best-to-worst variation across samples; large range means unstable performance.

@@ -24,7 +24,6 @@
   "samples": [
     {
       "sample_id": "Screen-Recording-2023-03-11-at-9_48_18-PM_mov-285_jpg.rf.1721690e3841f6da501f770f94209785",
-      "split": "train",
       "image": {
         "path": "images/Screen-Recording-2023-03-11-at-9_48_18-PM_mov-285_jpg.rf.1721690e3841f6da501f770f94209785.jpg",
         "width": 640,
@@ -69,7 +68,6 @@
     },
     {
       "sample_id": "egohands-public-1621349892971_png_jpg.rf.17cbaeda77b1e4ace7859f9e086e5907",
-      "split": "train",
       "image": {
         "path": "images/egohands-public-1621349892971_png_jpg.rf.17cbaeda77b1e4ace7859f9e086e5907.jpg",
         "width": 640,
@@ -97,7 +95,6 @@
     },
     {
       "sample_id": "egohands-public-1623712845743_png_jpg.rf.17dde5ed33aa7811032e887d106e4612",
-      "split": "train",
       "image": {
         "path": "images/egohands-public-1623712845743_png_jpg.rf.17dde5ed33aa7811032e887d106e4612.jpg",
         "width": 640,
@@ -125,7 +122,6 @@
     },
     {
       "sample_id": "egohands-public-1624035531232_png_jpg.rf.179031a94b8f2d600598130dc72a55fc",
-      "split": "train",
       "image": {
         "path": "images/egohands-public-1624035531232_png_jpg.rf.179031a94b8f2d600598130dc72a55fc.jpg",
         "width": 640,
@@ -153,7 +149,6 @@
     },
     {
       "sample_id": "youtube-113_jpg.rf.17d494ba3903becda1dde592b64a253c",
-      "split": "train",
       "image": {
         "path": "images/youtube-113_jpg.rf.17d494ba3903becda1dde592b64a253c.jpg",
         "width": 640,
