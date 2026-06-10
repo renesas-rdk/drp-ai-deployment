@@ -19,11 +19,16 @@ DEFAULT_REQUEST_TOPIC = "/drpai_embedded_inference/request"
 DEFAULT_RESPONSE_TOPIC = "/drpai_embedded_inference/response"
 DEFAULT_ROS_DOMAIN_ID = "0"
 DEFAULT_ROS_AUTOMATIC_DISCOVERY_RANGE = "SUBNET"
+STATIC_PEER_DISCOVERY_RANGE = "LOCALHOST"
 
 
-def configure_default_ros_environment() -> None:
-    os.environ.setdefault("ROS_DOMAIN_ID", DEFAULT_ROS_DOMAIN_ID)
-    os.environ.setdefault("ROS_AUTOMATIC_DISCOVERY_RANGE", DEFAULT_ROS_AUTOMATIC_DISCOVERY_RANGE)
+def configure_default_ros_environment(ros_static_peer: str | None = None) -> None:
+    os.environ["ROS_DOMAIN_ID"] = DEFAULT_ROS_DOMAIN_ID
+    if ros_static_peer:
+        os.environ["ROS_AUTOMATIC_DISCOVERY_RANGE"] = STATIC_PEER_DISCOVERY_RANGE
+        os.environ["ROS_STATIC_PEERS"] = ros_static_peer
+    else:
+        os.environ.setdefault("ROS_AUTOMATIC_DISCOVERY_RANGE", DEFAULT_ROS_AUTOMATIC_DISCOVERY_RANGE)
     os.environ.pop("ROS_LOCALHOST_ONLY", None)
 
 
@@ -76,8 +81,15 @@ class SessionState:
 
 
 class EmbeddedInferenceRosNode:
-    def __init__(self, *, request_topic: str, response_topic: str, models_config: str | None) -> None:
-        configure_default_ros_environment()
+    def __init__(
+        self,
+        *,
+        request_topic: str,
+        response_topic: str,
+        models_config: str | None,
+        ros_static_peer: str | None = None,
+    ) -> None:
+        configure_default_ros_environment(ros_static_peer)
         import rclpy
         from std_msgs.msg import String
 
@@ -298,13 +310,14 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="DRP-AI embedded inference ROS2 node")
     parser.add_argument("--request-topic", default=DEFAULT_REQUEST_TOPIC, help="ROS2 std_msgs/String request topic")
     parser.add_argument("--response-topic", default=DEFAULT_RESPONSE_TOPIC, help="ROS2 std_msgs/String response topic")
+    parser.add_argument("--ros-static-peer", help="Host PC IP address for ROS_STATIC_PEERS")
     parser.add_argument("--models-config", help="Path to apps/drpai_demo/models_config.yaml")
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
-    configure_default_ros_environment()
+    configure_default_ros_environment(args.ros_static_peer)
     try:
         import rclpy
     except ImportError:
@@ -316,6 +329,7 @@ def main() -> int:
         request_topic=args.request_topic,
         response_topic=args.response_topic,
         models_config=args.models_config,
+        ros_static_peer=args.ros_static_peer,
     )
     try:
         rclpy.spin(ros_node.node)

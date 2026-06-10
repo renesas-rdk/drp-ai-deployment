@@ -323,8 +323,6 @@ def parse_prediction_objects_for_task(
                     score=score_f,
                 )
             )
-        if not out:
-            raise EvaluationError("Empty prediction after confidence filtering")
         return out
 
     if task == "obb_detection":
@@ -356,8 +354,6 @@ def parse_prediction_objects_for_task(
                     score=score_f,
                 )
             )
-        if not out_obb:
-            raise EvaluationError("Empty prediction after confidence filtering")
         return out_obb
 
     if task == "keypoint_2d":

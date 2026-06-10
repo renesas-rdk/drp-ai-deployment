@@ -18,11 +18,16 @@ DEFAULT_REQUEST_TOPIC = "/drpai_embedded_inference/request"
 DEFAULT_RESPONSE_TOPIC = "/drpai_embedded_inference/response"
 DEFAULT_ROS_DOMAIN_ID = "0"
 DEFAULT_ROS_AUTOMATIC_DISCOVERY_RANGE = "SUBNET"
+STATIC_PEER_DISCOVERY_RANGE = "LOCALHOST"
 
 
-def configure_default_ros_environment() -> None:
-    os.environ.setdefault("ROS_DOMAIN_ID", DEFAULT_ROS_DOMAIN_ID)
-    os.environ.setdefault("ROS_AUTOMATIC_DISCOVERY_RANGE", DEFAULT_ROS_AUTOMATIC_DISCOVERY_RANGE)
+def configure_default_ros_environment(ros_static_peer: str | None = None) -> None:
+    os.environ["ROS_DOMAIN_ID"] = DEFAULT_ROS_DOMAIN_ID
+    if ros_static_peer:
+        os.environ["ROS_AUTOMATIC_DISCOVERY_RANGE"] = STATIC_PEER_DISCOVERY_RANGE
+        os.environ["ROS_STATIC_PEERS"] = ros_static_peer
+    else:
+        os.environ.setdefault("ROS_AUTOMATIC_DISCOVERY_RANGE", DEFAULT_ROS_AUTOMATIC_DISCOVERY_RANGE)
     os.environ.pop("ROS_LOCALHOST_ONLY", None)
 
 
@@ -88,8 +93,9 @@ class EmbeddedInferenceRosClient:
         request_topic: str = DEFAULT_REQUEST_TOPIC,
         response_topic: str = DEFAULT_RESPONSE_TOPIC,
         timeout: float,
+        ros_static_peer: str | None = None,
     ) -> None:
-        configure_default_ros_environment()
+        configure_default_ros_environment(ros_static_peer)
         try:
             import rclpy
             from rclpy.executors import SingleThreadedExecutor
@@ -245,12 +251,14 @@ def collect_embedded_predictions(
     save_visualizations: bool,
     request_topic: str = DEFAULT_REQUEST_TOPIC,
     response_topic: str = DEFAULT_RESPONSE_TOPIC,
+    ros_static_peer: str | None = None,
 ) -> Path:
     images = dataset_images(dataset_dir, ground_truth)
     client = EmbeddedInferenceRosClient(
         request_topic=request_topic,
         response_topic=response_topic,
         timeout=request_timeout,
+        ros_static_peer=ros_static_peer,
     )
 
     try:

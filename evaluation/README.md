@@ -49,6 +49,7 @@ Common arguments:
 - `--response-topic` (optional, default `/drpai_embedded_inference/response`): ROS2 `std_msgs/msg/String` response topic
 - `--request-timeout` (optional, default `60.0`): ROS2 response timeout in seconds
 - `--save-visualizations` (optional): save per-image visualizations returned by the board
+- `--ros-static-peer` (optional): Embedded board IP address for `ROS_STATIC_PEERS`
 - `--conf-thres`, `--iou-thres`, `--pck-thres`, `--strict`: metric controls
 - `--export-json` (optional): export `summary.json`
 - `--export-csv` (optional): export `per_sample.csv`
@@ -72,6 +73,7 @@ python3 evaluation/python_evaluation_tool.py \
   --dataset <dataset_dir> \
   --out <output_dir> \
   --model <model_name> \
+  --ros-static-peer <board_ip> \
   --model-path <compiled_model_path_on_board>
 ```
 
@@ -85,6 +87,7 @@ python3 evaluation/python_evaluation_tool.py \
   --out reports/yolov8_rps_eval \
   --model yolov8_detect \
   --model-path /home/ubuntu/models/yolov8_rps \
+  --ros-static-peer <board-ip> \
   --model-key yolov8_rps
 ```
 
@@ -96,6 +99,7 @@ python3 evaluation/python_evaluation_tool.py \
   --out reports/yolox_hand_eval \
   --model yolox \
   --model-path /home/ubuntu/models/yolox_hand_fhd_crop \
+  --ros-static-peer <board-ip> \
   --model-key yolox_hand
 ```
 
@@ -107,6 +111,7 @@ python3 evaluation/python_evaluation_tool.py \
   --out reports/yolov8_obb_eval \
   --model yolov8_obb \
   --model-path /home/ubuntu/models/yolov8n_obb_soft_objects \
+  --ros-static-peer <board-ip> \
   --model-key yolov8n_obb_soft_objects
 ```
 
@@ -117,6 +122,7 @@ python3 evaluation/python_evaluation_tool.py \
   --dataset datasets_ground_truth/hrnetv2_hand_keypoints \
   --out reports/hrnetv2_eval \
   --model hrnetv2 \
+  --ros-static-peer <board-ip> \
   --model-path /home/ubuntu/models/hrnetv2_hands_fhd_crop
 ```
 

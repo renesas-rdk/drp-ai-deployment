@@ -57,6 +57,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--out", required=True, help="Output report directory")
     parser.add_argument("--request-topic", default=DEFAULT_REQUEST_TOPIC, help="ROS2 std_msgs/String request topic")
     parser.add_argument("--response-topic", default=DEFAULT_RESPONSE_TOPIC, help="ROS2 std_msgs/String response topic")
+    parser.add_argument("--ros-static-peer", help="Embedded board IP address for ROS_STATIC_PEERS")
     parser.add_argument("--model", required=True, help="Registered model name: hrnetv2, mediapipe, yolov8_detect, yolov8_obb, or yolox")
     parser.add_argument("--model-path", required=True, help="Compiled model deployment folder path on the embedded board")
     parser.add_argument("--model-key", help="Optional model key from apps/drpai_demo/models_config.yaml")
@@ -423,6 +424,7 @@ def run_evaluation(args: argparse.Namespace) -> tuple[dict[str, Any], list[dict[
         save_visualizations=bool(args.save_visualizations),
         request_topic=str(args.request_topic),
         response_topic=str(args.response_topic),
+        ros_static_peer=args.ros_static_peer,
     )
     prediction = load_prediction_from_file(prediction_path)
 

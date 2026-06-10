@@ -531,6 +531,12 @@ class YOLOXModel(BaseModel):
                 final_boxes = final_boxes[keep_area]
                 kept_scores = kept_scores[keep_area]
                 kept_labels = kept_labels[keep_area]
+            else:
+                return Detections(
+                    boxes=np.zeros((0, 4), dtype=np.float32),
+                    scores=np.zeros((0,), dtype=np.float32),
+                    labels=np.zeros((0,), dtype=np.int64),
+                )
 
         log_tensor_debug("final_boxes", final_boxes, model="yolox", task="final", max_elements=12)
         log_tensor_debug("final_scores", kept_scores, model="yolox", task="final", max_elements=12)

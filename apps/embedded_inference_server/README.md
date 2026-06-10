@@ -84,7 +84,9 @@ Source ROS2, then run from repository root on the embedded board:
 ```bash
 source /opt/ros/jazzy/setup.bash
 
-python3 apps/embedded_inference_server/server_app.py
+python3 apps/embedded_inference_server/server_app.py \
+  --ros-static-peer <host_pc_ip>
+
 ```
 Optional custom model config:
 
