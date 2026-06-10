@@ -1,9 +1,9 @@
 {
   "schema_version": "drpai_ground_truth_v1",
-  "dataset_name": "hrnetv2_hand_keypoints",
+  "dataset_name": "mediapipe_hand_keypoints_selected",
   "target_model": {
-    "model_name": "hrnetv2",
-    "model_artifact": "hrnetv2_hands_fhd_crop"
+    "model_name": "mediapipe",
+    "model_artifact": "mp_handlandmark_fhd_crop"
   },
   "task": "keypoint_2d",
   "coordinate_format": "absolute_pixel",

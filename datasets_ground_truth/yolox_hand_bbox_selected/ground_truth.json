@@ -1,0 +1,153 @@
+{
+  "schema_version": "drpai_ground_truth_v1",
+  "dataset_name": "yolox_hand_bbox_selected",
+  "target_model": {
+    "model_name": "yolox",
+    "model_artifact": "yolox_hand_fhd_crop"
+  },
+  "task": "detection",
+  "coordinate_format": "absolute_pixel",
+  "classes": [
+    {
+      "class_id": 0,
+      "class_name": "hand"
+    }
+  ],
+  "samples": [
+    {
+      "sample_id": "IMG_00000002",
+      "image": {
+        "path": "images/IMG_00000002.jpg",
+        "width": 224,
+        "height": 224
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 0,
+          "class_name": "hand",
+          "bbox_xyxy_abs": [
+            47.0,
+            57.0,
+            157.0,
+            202.0
+          ],
+          "bbox_xywh_abs": [
+            47.0,
+            57.0,
+            110.0,
+            145.0
+          ]
+        }
+      ]
+    },
+    {
+      "sample_id": "IMG_00000003",
+      "image": {
+        "path": "images/IMG_00000003.jpg",
+        "width": 224,
+        "height": 224
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 0,
+          "class_name": "hand",
+          "bbox_xyxy_abs": [
+            71.0,
+            35.0,
+            151.0,
+            177.0
+          ],
+          "bbox_xywh_abs": [
+            71.0,
+            35.0,
+            80.0,
+            142.0
+          ]
+        }
+      ]
+    },
+    {
+      "sample_id": "IMG_00000004",
+      "image": {
+        "path": "images/IMG_00000004.jpg",
+        "width": 224,
+        "height": 224
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 0,
+          "class_name": "hand",
+          "bbox_xyxy_abs": [
+            53.0,
+            10.0,
+            152.0,
+            182.0
+          ],
+          "bbox_xywh_abs": [
+            53.0,
+            10.0,
+            99.0,
+            172.0
+          ]
+        }
+      ]
+    },
+    {
+      "sample_id": "IMG_00000114",
+      "image": {
+        "path": "images/IMG_00000114.jpg",
+        "width": 224,
+        "height": 224
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 0,
+          "class_name": "hand",
+          "bbox_xyxy_abs": [
+            62.0,
+            26.0,
+            144.0,
+            158.0
+          ],
+          "bbox_xywh_abs": [
+            62.0,
+            26.0,
+            82.0,
+            132.0
+          ]
+        }
+      ]
+    },
+    {
+      "sample_id": "IMG_00000135",
+      "image": {
+        "path": "images/IMG_00000135.jpg",
+        "width": 224,
+        "height": 224
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 0,
+          "class_name": "hand",
+          "bbox_xyxy_abs": [
+            16.0,
+            27.0,
+            171.0,
+            207.0
+          ],
+          "bbox_xywh_abs": [
+            16.0,
+            27.0,
+            155.0,
+            180.0
+          ]
+        }
+      ]
+    }
+  ]
+}
