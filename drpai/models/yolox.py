@@ -43,6 +43,18 @@ class YOLOXPostprocessConfig:
     max_box_area_ratio: Optional[float] = None
     # Optional min box area ratio in original-image space. None disables this filter.
     min_box_area_ratio_original: Optional[float] = None
+    # Optional max box area ratio in original-image space. None disables this filter.
+    max_box_area_ratio_original: Optional[float] = None
+    # Optional final selection cap after boxes are mapped back to original-image space.
+    final_max_detections: Optional[int] = None
+    # Final ranking mode: "score" or "area_center_prior".
+    rank_score_mode: str = "score"
+    # Preferred original-image area band for area_center_prior ranking.
+    rank_area_ratio_min_original: Optional[float] = None
+    rank_area_ratio_max_original: Optional[float] = None
+    # Center prior strength for area_center_prior ranking.
+    rank_center_prior_weight: float = 0.0
+    rank_center_prior_floor: float = 0.1
     # Reject very elongated boxes (max(w/h, h/w)).
     max_aspect_ratio: Optional[float] = 4.0
     # Width/height decode mode:
@@ -177,6 +189,49 @@ class YOLOXModel(BaseModel):
             dtype=np.float32,
         )
         return final_boxes, flags
+
+    def _rank_final_boxes(self, final_boxes: np.ndarray, scores: np.ndarray, image_w: float, image_h: float) -> np.ndarray:
+        mode = str(self.post_config.rank_score_mode or "score").strip().lower()
+        if mode == "score":
+            return scores.astype(np.float32, copy=False)
+        if mode != "area_center_prior":
+            raise ValueError(
+                "YOLOXPostprocessConfig.rank_score_mode must be 'score' or 'area_center_prior', "
+                f"got {self.post_config.rank_score_mode!r}"
+            )
+
+        widths = np.maximum(0.0, final_boxes[:, 2] - final_boxes[:, 0])
+        heights = np.maximum(0.0, final_boxes[:, 3] - final_boxes[:, 1])
+        image_area = max(1.0, float(image_w) * float(image_h))
+        area_ratio = (widths * heights) / image_area
+        area_weight = np.ones_like(area_ratio, dtype=np.float32)
+
+        min_ratio = self.post_config.rank_area_ratio_min_original
+        if min_ratio is not None:
+            min_ratio_f = max(1e-12, float(min_ratio))
+            area_weight *= np.minimum(1.0, area_ratio / min_ratio_f).astype(np.float32)
+
+        max_ratio = self.post_config.rank_area_ratio_max_original
+        if max_ratio is not None:
+            max_ratio_f = max(1e-12, float(max_ratio))
+            area_weight *= np.minimum(1.0, max_ratio_f / np.maximum(area_ratio, 1e-12)).astype(np.float32)
+
+        center_weight_strength = max(0.0, float(self.post_config.rank_center_prior_weight))
+        center_floor = float(np.clip(float(self.post_config.rank_center_prior_floor), 0.0, 1.0))
+        if center_weight_strength > 0.0:
+            cx = (final_boxes[:, 0] + final_boxes[:, 2]) * 0.5
+            cy = (final_boxes[:, 1] + final_boxes[:, 3]) * 0.5
+            norm_dx = (cx - (float(image_w) * 0.5)) / max(float(image_w), 1.0)
+            norm_dy = (cy - (float(image_h) * 0.5)) / max(float(image_h), 1.0)
+            max_center_dist = float(np.hypot(0.5, 0.5))
+            center_dist = np.hypot(norm_dx, norm_dy) / max(max_center_dist, 1e-12)
+            center_weight = np.maximum(center_floor, 1.0 - center_weight_strength * center_dist)
+        else:
+            center_weight = np.ones_like(area_ratio, dtype=np.float32)
+
+        rank_scores = scores.astype(np.float32, copy=False) * area_weight.astype(np.float32) * center_weight.astype(np.float32)
+        log_tensor_debug("final_rank_scores", rank_scores, model="yolox", task="final", max_elements=12)
+        return rank_scores.astype(np.float32, copy=False)
 
     def preprocess(self, input_data: Any) -> np.ndarray:
         input_arr = ensure_numpy_array(input_data)
@@ -520,13 +575,24 @@ class YOLOXModel(BaseModel):
             log_tensor_debug("post_calibration_boxes", final_boxes, model="yolox", task="calibration", max_elements=12)
             log_tensor_debug("calibration_flags", calibration_flags, model="yolox", task="calibration", max_elements=12)
 
-        if final_boxes.size > 0 and self._transform is not None and self.post_config.min_box_area_ratio_original is not None:
-            orig_w = float(self._transform.original_size[0])
-            orig_h = float(self._transform.original_size[1])
-            min_area = max(1.0, orig_w * orig_h * float(self.post_config.min_box_area_ratio_original))
+        image_w = float(self._transform.original_size[0]) if self._transform is not None else float(target_w)
+        image_h = float(self._transform.original_size[1]) if self._transform is not None else float(target_h)
+
+        if final_boxes.size > 0 and (
+            self.post_config.min_box_area_ratio_original is not None
+            or self.post_config.max_box_area_ratio_original is not None
+        ):
+            image_area = max(1.0, image_w * image_h)
             fw = final_boxes[:, 2] - final_boxes[:, 0]
             fh = final_boxes[:, 3] - final_boxes[:, 1]
-            keep_area = (fw * fh) >= min_area
+            area = fw * fh
+            keep_area = np.ones((final_boxes.shape[0],), dtype=bool)
+            if self.post_config.min_box_area_ratio_original is not None:
+                min_area = max(1.0, image_area * float(self.post_config.min_box_area_ratio_original))
+                keep_area &= area >= min_area
+            if self.post_config.max_box_area_ratio_original is not None:
+                max_area = max(1.0, image_area * float(self.post_config.max_box_area_ratio_original))
+                keep_area &= area <= max_area
             if np.any(keep_area):
                 final_boxes = final_boxes[keep_area]
                 kept_scores = kept_scores[keep_area]
@@ -537,6 +603,22 @@ class YOLOXModel(BaseModel):
                     scores=np.zeros((0,), dtype=np.float32),
                     labels=np.zeros((0,), dtype=np.int64),
                 )
+
+        if final_boxes.size > 0:
+            rank_scores = self._rank_final_boxes(final_boxes, kept_scores, image_w, image_h)
+            order = np.argsort(rank_scores)[::-1]
+            if self.post_config.final_max_detections is not None:
+                final_top = int(self.post_config.final_max_detections)
+                if final_top <= 0:
+                    return Detections(
+                        boxes=np.zeros((0, 4), dtype=np.float32),
+                        scores=np.zeros((0,), dtype=np.float32),
+                        labels=np.zeros((0,), dtype=np.int64),
+                    )
+                order = order[:final_top]
+            final_boxes = final_boxes[order]
+            kept_scores = kept_scores[order]
+            kept_labels = kept_labels[order]
 
         log_tensor_debug("final_boxes", final_boxes, model="yolox", task="final", max_elements=12)
         log_tensor_debug("final_scores", kept_scores, model="yolox", task="final", max_elements=12)
