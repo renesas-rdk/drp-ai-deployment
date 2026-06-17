@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import gc
+import multiprocessing as mp
 import os
+import queue
 import time
+import traceback
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
@@ -34,6 +37,11 @@ class TimedInferenceResult:
     result: Any
     latency_ms: dict[str, float]
     image_rgb: Any
+
+
+DEFAULT_WORKER_START_TIMEOUT_SEC = 55.0
+DEFAULT_WORKER_REQUEST_TIMEOUT_SEC = 55.0
+DEFAULT_WORKER_STOP_TIMEOUT_SEC = 5.0
 
 
 def load_image(path: str | Path) -> Any:
@@ -187,6 +195,158 @@ class InferenceRunner:
             "total": round((t5 - t0) * 1000.0, 3),
         }
         return TimedInferenceResult(result=result, latency_ms=latency_ms, image_rgb=image_rgb)
+
+
+def _worker_error_payload(exc: BaseException) -> dict[str, Any]:
+    return {
+        "ok": False,
+        "error": str(exc),
+        "detail": traceback.format_exc(),
+    }
+
+
+def _inference_worker_main(
+    request_queue: Any,
+    response_queue: Any,
+    runner_kwargs: dict[str, Any],
+) -> None:
+    runner: InferenceRunner | None = None
+    try:
+        runner = InferenceRunner(**runner_kwargs)
+        response_queue.put({"ok": True, "label_map": runner.label_map})
+    except Exception as exc:
+        response_queue.put(_worker_error_payload(exc))
+        return
+
+    try:
+        while True:
+            request = request_queue.get()
+            if not isinstance(request, dict):
+                continue
+            command = request.get("command")
+            if command == "close":
+                return
+            if command == "run":
+                try:
+                    result = runner.run(request["image_path"])
+                    response_queue.put({"ok": True, "result": result})
+                except Exception as exc:
+                    response_queue.put(_worker_error_payload(exc))
+                continue
+            response_queue.put({"ok": False, "error": f"Unknown worker command: {command}", "detail": ""})
+    finally:
+        if runner is not None:
+            runner.close()
+
+
+class ProcessInferenceRunner:
+    """Run MERA in a child process so model switches get OS-level cleanup."""
+
+    def __init__(
+        self,
+        *,
+        model_name: str,
+        model_path: str,
+        model_key: str | None = None,
+        models_config: str | None = None,
+        label_map: Optional[dict[Any, Any]] = None,
+        start_timeout: float = DEFAULT_WORKER_START_TIMEOUT_SEC,
+        request_timeout: float = DEFAULT_WORKER_REQUEST_TIMEOUT_SEC,
+        stop_timeout: float = DEFAULT_WORKER_STOP_TIMEOUT_SEC,
+    ) -> None:
+        self.model_name = model_name
+        self.model_path = model_path
+        self.model_key = model_key
+        self._request_timeout = float(request_timeout)
+        self._stop_timeout = float(stop_timeout)
+        self._closed = False
+
+        ctx = mp.get_context("spawn")
+        self._request_queue = ctx.Queue(maxsize=1)
+        self._response_queue = ctx.Queue(maxsize=1)
+        runner_kwargs = {
+            "model_name": model_name,
+            "model_path": model_path,
+            "model_key": model_key,
+            "models_config": models_config,
+            "label_map": label_map,
+        }
+        self._process = ctx.Process(
+            target=_inference_worker_main,
+            args=(self._request_queue, self._response_queue, runner_kwargs),
+            daemon=False,
+        )
+        self._process.start()
+
+        response = self._get_response(timeout=float(start_timeout), command="worker_start")
+        if response.get("ok") is not True:
+            self.close()
+            raise RuntimeError(self._format_worker_error("worker_start", response))
+        self.label_map = normalize_label_map(response.get("label_map"))
+
+    def run(self, image_path: str | Path) -> TimedInferenceResult:
+        if self._closed:
+            raise RuntimeError("Inference worker is closed")
+        self._request_queue.put({"command": "run", "image_path": os.fspath(image_path)})
+        response = self._get_response(timeout=self._request_timeout, command="run")
+        if response.get("ok") is not True:
+            raise RuntimeError(self._format_worker_error("run", response))
+        result = response.get("result")
+        if not isinstance(result, TimedInferenceResult):
+            raise RuntimeError(f"Malformed inference worker response from run: {type(result).__name__}")
+        return result
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        process = self._process
+        if process.is_alive():
+            try:
+                self._request_queue.put({"command": "close"}, timeout=0.2)
+                process.join(timeout=self._stop_timeout)
+            except Exception:
+                pass
+        if process.is_alive():
+            process.terminate()
+            process.join(timeout=self._stop_timeout)
+        if process.is_alive():
+            process.kill()
+            process.join(timeout=self._stop_timeout)
+        self._close_queue(self._request_queue)
+        self._close_queue(self._response_queue)
+
+    def _get_response(self, *, timeout: float, command: str) -> dict[str, Any]:
+        try:
+            response = self._response_queue.get(timeout=timeout)
+        except queue.Empty as exc:
+            exitcode = self._process.exitcode
+            if exitcode is None:
+                raise RuntimeError(f"Timed out waiting for inference worker response to {command}") from exc
+            raise RuntimeError(f"Inference worker exited during {command} with code {exitcode}") from exc
+        if not isinstance(response, dict):
+            raise RuntimeError(f"Malformed inference worker response from {command}: {type(response).__name__}")
+        return response
+
+    @staticmethod
+    def _format_worker_error(command: str, response: dict[str, Any]) -> str:
+        detail = response.get("detail")
+        message = str(response.get("error", "<unknown>"))
+        if detail:
+            return f"Inference worker error from {command}: {message}: {detail}"
+        return f"Inference worker error from {command}: {message}"
+
+    @staticmethod
+    def _close_queue(q: Any) -> None:
+        close = getattr(q, "close", None)
+        join_thread = getattr(q, "join_thread", None)
+        try:
+            if callable(close):
+                close()
+            if callable(join_thread):
+                join_thread()
+        except Exception:
+            pass
 
 
 def save_visualization(

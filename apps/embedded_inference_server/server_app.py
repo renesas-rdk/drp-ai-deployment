@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import base64
-import gc
 import json
 import os
 import shutil
@@ -103,8 +102,6 @@ class EmbeddedInferenceRosNode:
         self.node = rclpy.create_node("drpai_embedded_inference")
         self.state = SessionState()
         self.models_config = models_config
-        self._cached_runner: Any | None = None
-        self._cached_runner_key: tuple[Any, ...] | None = None
         qos_depth = 10
         self.publisher = self.node.create_publisher(String, response_topic, qos_depth)
         self.subscription = self.node.create_subscription(String, request_topic, self._handle_request, qos_depth)
@@ -125,33 +122,7 @@ class EmbeddedInferenceRosNode:
         safe = "".join(ch if ch.isalnum() or ch in {"-", "_", "."} else "_" for ch in value)
         return safe or "image"
 
-    @staticmethod
-    def _runner_key(
-        *,
-        model_name: str,
-        model_path: str,
-        model_key: str | None,
-        models_config: str | None,
-        label_map: dict[Any, Any] | None,
-    ) -> tuple[Any, ...]:
-        labels = tuple(sorted((str(key), str(value)) for key, value in (label_map or {}).items()))
-        return (model_name, model_path, model_key, models_config, labels)
-
-    def _close_cached_runner(self) -> None:
-        runner = self._cached_runner
-        self._cached_runner = None
-        self._cached_runner_key = None
-        if runner is None:
-            return
-
-        close = getattr(runner, "close", None)
-        try:
-            if callable(close):
-                close()
-        finally:
-            gc.collect()
-
-    def _get_or_create_runner(
+    def _create_runner(
         self,
         *,
         model_name: str,
@@ -160,36 +131,32 @@ class EmbeddedInferenceRosNode:
         models_config: str | None,
         label_map: dict[Any, Any] | None,
     ) -> Any:
-        from apps.embedded_inference_server.inference_runner import InferenceRunner
+        from apps.embedded_inference_server.inference_runner import ProcessInferenceRunner
 
-        resolved_models_config = models_config or self.models_config
-        key = self._runner_key(
+        self.node.get_logger().info(f"Starting runner for model {model_name}")
+        return ProcessInferenceRunner(
             model_name=model_name,
             model_path=model_path,
             model_key=model_key,
-            models_config=resolved_models_config,
+            models_config=models_config or self.models_config,
             label_map=label_map,
         )
-        if self._cached_runner is not None and self._cached_runner_key == key:
-            self.node.get_logger().info(f"Reusing loaded runner for model {model_name}")
-            return self._cached_runner
 
-        self._close_cached_runner()
-        self.node.get_logger().info(f"Loading runner for model {model_name}")
-        runner = InferenceRunner(
-            model_name=model_name,
-            model_path=model_path,
-            model_key=model_key,
-            models_config=resolved_models_config,
-            label_map=label_map,
-        )
-        self._cached_runner = runner
-        self._cached_runner_key = key
-        return runner
+    def _close_active_runner(self) -> None:
+        runner = self.state.runner
+        self.state.runner = None
+        if runner is None:
+            return
+        close = getattr(runner, "close", None)
+        if callable(close):
+            close()
+
+    def _reset_state(self) -> None:
+        self._close_active_runner()
+        self.state.reset()
 
     def close(self) -> None:
-        self.state.reset()
-        self._close_cached_runner()
+        self._reset_state()
 
     def _response(self, request_id: str | None, ok: bool, payload: dict[str, Any] | None = None, *, error: str | None = None, detail: str | None = None) -> None:
         msg = self._string_type()
@@ -237,7 +204,7 @@ class EmbeddedInferenceRosNode:
         if command == "health":
             return self._handle_health()
         if command == "reset":
-            self.state.reset()
+            self._reset_state()
             return {"ok": True}
         if command == "session_start":
             return self._handle_session_start(payload)
@@ -286,9 +253,9 @@ class EmbeddedInferenceRosNode:
 
         task = str(expected_task) if expected_task else task_for_model(model_name)
         result_type = result_type_for_task(task)
+        self._reset_state()
         state = self.state
-        state.reset()
-        runner = self._get_or_create_runner(
+        runner = self._create_runner(
             model_name=model_name,
             model_path=model_path,
             model_key=model_key,
@@ -370,11 +337,12 @@ class EmbeddedInferenceRosNode:
             raise RuntimeError("No active session")
         if state.expected_count is not None and state.expected_count != len(state.predictions):
             raise RuntimeError(f"Expected {state.expected_count} predictions but received {len(state.predictions)}")
+        self._close_active_runner()
         state.finished = True
         return {"prediction_count": len(state.predictions)}
 
     def _handle_session_result(self) -> dict[str, Any]:
-        if self.state.runner is None:
+        if self.state.session_id is None:
             raise RuntimeError("No active session")
         return self.state.prediction_set()
 
