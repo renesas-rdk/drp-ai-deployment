@@ -47,6 +47,26 @@ class YOLOXPostprocessConfig:
     max_box_area_ratio_original: Optional[float] = None
     # Optional final selection cap after boxes are mapped back to original-image space.
     final_max_detections: Optional[int] = None
+    # Optionally shrink selected boxes above this original-image area ratio.
+    final_shrink_area_ratio_max_original: Optional[float] = None
+    # Optional recovery for selected boxes anchored on the bottom-right image edge.
+    final_edge_recover_margin: float = 0.0
+    final_edge_recover_min_x1_ratio: float = 0.0
+    final_edge_recover_min_y1_ratio: float = 0.0
+    final_edge_recover_expand_left_ratio: float = 0.0
+    final_edge_recover_expand_top_ratio: float = 0.0
+    final_edge_recover_area_ratio_max_original: Optional[float] = None
+    final_edge_recover_aspect_ratio_max: Optional[float] = None
+    # Optional trim for selected tall boxes anchored on the top image edge.
+    final_top_edge_trim_margin: float = 0.0
+    final_top_edge_trim_min_height_ratio: float = 0.0
+    final_top_edge_trim_max_height_ratio: float = 1.0
+    final_top_edge_trim_top_ratio: float = 0.0
+    final_top_edge_trim_bottom_ratio: float = 0.0
+    # Optional expansion for selected boxes that are too narrow after ranking.
+    final_narrow_box_aspect_ratio_min: Optional[float] = None
+    final_narrow_box_expand_x_ratio: float = 0.0
+    final_narrow_box_expand_y_ratio: float = 0.0
     # Final ranking mode: "score" or "area_center_prior".
     rank_score_mode: str = "score"
     # Preferred original-image area band for area_center_prior ranking.
@@ -233,6 +253,138 @@ class YOLOXModel(BaseModel):
         log_tensor_debug("final_rank_scores", rank_scores, model="yolox", task="final", max_elements=12)
         return rank_scores.astype(np.float32, copy=False)
 
+    def _shrink_final_boxes_to_area(self, final_boxes: np.ndarray, image_w: float, image_h: float) -> np.ndarray:
+        target_ratio = self.post_config.final_shrink_area_ratio_max_original
+        if final_boxes.size == 0 or target_ratio is None:
+            return final_boxes
+
+        image_area = max(1.0, float(image_w) * float(image_h))
+        target_area = max(1.0, image_area * float(target_ratio))
+        out = final_boxes.astype(np.float32, copy=True)
+        widths = np.maximum(0.0, out[:, 2] - out[:, 0])
+        heights = np.maximum(0.0, out[:, 3] - out[:, 1])
+        areas = widths * heights
+        shrink_mask = areas > target_area
+        if not np.any(shrink_mask):
+            return final_boxes
+
+        scale = np.sqrt(target_area / np.maximum(areas[shrink_mask], 1e-12)).astype(np.float32)
+        cx = (out[shrink_mask, 0] + out[shrink_mask, 2]) * 0.5
+        cy = (out[shrink_mask, 1] + out[shrink_mask, 3]) * 0.5
+        half_w = widths[shrink_mask] * scale * 0.5
+        half_h = heights[shrink_mask] * scale * 0.5
+        out[shrink_mask, 0] = cx - half_w
+        out[shrink_mask, 1] = cy - half_h
+        out[shrink_mask, 2] = cx + half_w
+        out[shrink_mask, 3] = cy + half_h
+        out = clip_boxes_xyxy(out, width=image_w, height=image_h)
+        log_tensor_debug("final_boxes_pre_area_shrink", final_boxes, model="yolox", task="final", max_elements=12)
+        log_tensor_debug("final_boxes_post_area_shrink", out, model="yolox", task="final", max_elements=12)
+        return out.astype(np.float32, copy=False)
+
+    def _recover_bottom_right_edge_boxes(self, final_boxes: np.ndarray, image_w: float, image_h: float) -> np.ndarray:
+        left_ratio = max(0.0, float(self.post_config.final_edge_recover_expand_left_ratio))
+        top_ratio = max(0.0, float(self.post_config.final_edge_recover_expand_top_ratio))
+        margin = max(0.0, float(self.post_config.final_edge_recover_margin))
+        if final_boxes.size == 0 or margin <= 0.0 or (left_ratio <= 0.0 and top_ratio <= 0.0):
+            return final_boxes
+
+        out = final_boxes.astype(np.float32, copy=True)
+        widths = np.maximum(0.0, out[:, 2] - out[:, 0])
+        heights = np.maximum(0.0, out[:, 3] - out[:, 1])
+        min_x1 = float(image_w) * float(self.post_config.final_edge_recover_min_x1_ratio)
+        min_y1 = float(image_h) * float(self.post_config.final_edge_recover_min_y1_ratio)
+        recover_mask = (
+            (out[:, 2] >= (float(image_w) - 1.0 - margin))
+            & (out[:, 3] >= (float(image_h) - 1.0 - margin))
+            & (out[:, 0] >= min_x1)
+            & (out[:, 1] >= min_y1)
+        )
+        if not np.any(recover_mask):
+            return final_boxes
+
+        out[recover_mask, 0] -= widths[recover_mask] * left_ratio
+        out[recover_mask, 1] -= heights[recover_mask] * top_ratio
+
+        area_cap = self.post_config.final_edge_recover_area_ratio_max_original
+        if area_cap is not None:
+            image_area = max(1.0, float(image_w) * float(image_h))
+            target_area = max(1.0, image_area * float(area_cap))
+            recovered_widths = np.maximum(0.0, out[:, 2] - out[:, 0])
+            recovered_heights = np.maximum(0.0, out[:, 3] - out[:, 1])
+            recovered_areas = recovered_widths * recovered_heights
+            shrink_mask = recover_mask & (recovered_areas > target_area)
+            if np.any(shrink_mask):
+                scale = np.sqrt(target_area / np.maximum(recovered_areas[shrink_mask], 1e-12)).astype(np.float32)
+                cx = (out[shrink_mask, 0] + out[shrink_mask, 2]) * 0.5
+                cy = (out[shrink_mask, 1] + out[shrink_mask, 3]) * 0.5
+                half_w = recovered_widths[shrink_mask] * scale * 0.5
+                half_h = recovered_heights[shrink_mask] * scale * 0.5
+                out[shrink_mask, 0] = cx - half_w
+                out[shrink_mask, 1] = cy - half_h
+                out[shrink_mask, 2] = cx + half_w
+                out[shrink_mask, 3] = cy + half_h
+
+        aspect_cap = self.post_config.final_edge_recover_aspect_ratio_max
+        if aspect_cap is not None:
+            recovered_widths = np.maximum(0.0, out[:, 2] - out[:, 0])
+            recovered_heights = np.maximum(0.0, out[:, 3] - out[:, 1])
+            aspect = recovered_widths / np.maximum(recovered_heights, 1e-12)
+            trim_mask = recover_mask & (aspect > float(aspect_cap))
+            if np.any(trim_mask):
+                out[trim_mask, 2] = out[trim_mask, 0] + recovered_heights[trim_mask] * float(aspect_cap)
+
+        out = clip_boxes_xyxy(out, width=image_w, height=image_h)
+        log_tensor_debug("final_boxes_pre_edge_recover", final_boxes, model="yolox", task="final", max_elements=12)
+        log_tensor_debug("final_boxes_post_edge_recover", out, model="yolox", task="final", max_elements=12)
+        return out.astype(np.float32, copy=False)
+
+    def _trim_top_edge_boxes(self, final_boxes: np.ndarray, image_w: float, image_h: float) -> np.ndarray:
+        margin = max(0.0, float(self.post_config.final_top_edge_trim_margin))
+        top_ratio = max(0.0, float(self.post_config.final_top_edge_trim_top_ratio))
+        bottom_ratio = max(0.0, float(self.post_config.final_top_edge_trim_bottom_ratio))
+        if final_boxes.size == 0 or margin <= 0.0 or (top_ratio <= 0.0 and bottom_ratio <= 0.0):
+            return final_boxes
+
+        out = final_boxes.astype(np.float32, copy=True)
+        heights = np.maximum(0.0, out[:, 3] - out[:, 1])
+        min_h = float(image_h) * float(self.post_config.final_top_edge_trim_min_height_ratio)
+        max_h = float(image_h) * float(self.post_config.final_top_edge_trim_max_height_ratio)
+        trim_mask = (out[:, 1] <= margin) & (heights >= min_h) & (heights <= max_h)
+        if not np.any(trim_mask):
+            return final_boxes
+
+        out[trim_mask, 1] += heights[trim_mask] * top_ratio
+        out[trim_mask, 3] -= heights[trim_mask] * bottom_ratio
+        out = clip_boxes_xyxy(out, width=image_w, height=image_h)
+        log_tensor_debug("final_boxes_pre_top_trim", final_boxes, model="yolox", task="final", max_elements=12)
+        log_tensor_debug("final_boxes_post_top_trim", out, model="yolox", task="final", max_elements=12)
+        return out.astype(np.float32, copy=False)
+
+    def _expand_narrow_final_boxes(self, final_boxes: np.ndarray, image_w: float, image_h: float) -> np.ndarray:
+        min_aspect = self.post_config.final_narrow_box_aspect_ratio_min
+        expand_x = max(0.0, float(self.post_config.final_narrow_box_expand_x_ratio))
+        expand_y = max(0.0, float(self.post_config.final_narrow_box_expand_y_ratio))
+        if final_boxes.size == 0 or min_aspect is None or (expand_x <= 0.0 and expand_y <= 0.0):
+            return final_boxes
+
+        out = final_boxes.astype(np.float32, copy=True)
+        widths = np.maximum(0.0, out[:, 2] - out[:, 0])
+        heights = np.maximum(0.0, out[:, 3] - out[:, 1])
+        aspect = widths / np.maximum(heights, 1e-12)
+        expand_mask = aspect < float(min_aspect)
+        if not np.any(expand_mask):
+            return final_boxes
+
+        out[expand_mask, 0] -= widths[expand_mask] * expand_x
+        out[expand_mask, 2] += widths[expand_mask] * expand_x
+        out[expand_mask, 1] -= heights[expand_mask] * expand_y
+        out[expand_mask, 3] += heights[expand_mask] * expand_y
+        out = clip_boxes_xyxy(out, width=image_w, height=image_h)
+        log_tensor_debug("final_boxes_pre_narrow_expand", final_boxes, model="yolox", task="final", max_elements=12)
+        log_tensor_debug("final_boxes_post_narrow_expand", out, model="yolox", task="final", max_elements=12)
+        return out.astype(np.float32, copy=False)
+
     def preprocess(self, input_data: Any) -> np.ndarray:
         input_arr = ensure_numpy_array(input_data)
 
@@ -314,11 +466,17 @@ class YOLOXModel(BaseModel):
             max_class_conf_map = np.max(cls_map, axis=0)
             max_class_id_map = np.argmax(cls_map, axis=0).astype(np.int64)
             use_objectness = self.post_config.use_objectness
+            obj_max = float(np.max(obj_map)) if obj_map.size else 0.0
+            obj_mean = float(np.mean(obj_map)) if obj_map.size else 0.0
+            cls_max = float(np.max(max_class_conf_map)) if max_class_conf_map.size else 0.0
             if use_objectness is None:
-                # Auto mode: if objectness is effectively all zeros, treat class score as confidence.
-                obj_max = float(np.max(obj_map)) if obj_map.size else 0.0
-                obj_mean = float(np.mean(obj_map)) if obj_map.size else 0.0
-                use_objectness = not (obj_max <= 1e-6 and obj_mean <= 1e-6)
+                # Auto mode: some compiled single-class YOLOX variants leave
+                # objectness as all-zero or sparse weak noise on a scale. If the
+                # objectness-gated score cannot pass threshold, use class score
+                # directly so that scale still contributes candidates.
+                objectness_present = not (obj_max <= 1e-6 and abs(obj_mean) <= 1e-6)
+                objectness_can_pass = (obj_max * cls_max) >= float(self.post_config.score_threshold)
+                use_objectness = objectness_present and objectness_can_pass
 
             conf_map = obj_map * max_class_conf_map if use_objectness else max_class_conf_map
 
@@ -349,9 +507,9 @@ class YOLOXModel(BaseModel):
                         float(width),
                         1.0 if use_objectness else 0.0,
                         1.0 if use_exp_for_wh else 0.0,
-                        float(np.max(obj_map)),
-                        float(np.mean(obj_map)),
-                        float(np.max(max_class_conf_map)),
+                        obj_max,
+                        obj_mean,
+                        cls_max,
                         float(np.mean(max_class_conf_map)),
                     ],
                     dtype=np.float32,
@@ -619,6 +777,10 @@ class YOLOXModel(BaseModel):
             final_boxes = final_boxes[order]
             kept_scores = kept_scores[order]
             kept_labels = kept_labels[order]
+            final_boxes = self._shrink_final_boxes_to_area(final_boxes, image_w, image_h)
+            final_boxes = self._recover_bottom_right_edge_boxes(final_boxes, image_w, image_h)
+            final_boxes = self._trim_top_edge_boxes(final_boxes, image_w, image_h)
+            final_boxes = self._expand_narrow_final_boxes(final_boxes, image_w, image_h)
 
         log_tensor_debug("final_boxes", final_boxes, model="yolox", task="final", max_elements=12)
         log_tensor_debug("final_scores", kept_scores, model="yolox", task="final", max_elements=12)

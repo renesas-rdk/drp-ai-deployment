@@ -53,13 +53,13 @@ Reload the shell:
 source ~/.bashrc
 ```
 
-3. Install Python 3.8:
+3. Install Python 3.12:
 
 ```bash
 pyenv install 3.12.3
 ```
 
-4. Use Python 3.8 for a project:
+4. Use Python 3.12 for a project:
 
 ```bash
 pyenv local 3.12.3
@@ -87,12 +87,18 @@ source /opt/ros/jazzy/setup.bash
 python3 apps/embedded_inference_server/server_app.py \
   --ros-static-peer <host_pc_ip>
 
+python3 apps/embedded_inference_server/server_app.py \
+  --ros-static-peer 10.231.18.155
 ```
+
+When `--model-key` is used by the Host PC evaluator, the server defaults to
+`apps/embedded_inference_server/models_config.yaml`.
+
 Optional custom model config:
 
 ```bash
 python3 apps/embedded_inference_server/server_app.py \
-  --models-config /home/ubuntu/models_config.yaml
+  --models-config /home/ubuntu/custom_models_config.yaml
 ```
 
 Optional topic remapping-style configuration:

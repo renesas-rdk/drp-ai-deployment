@@ -23,6 +23,9 @@ drp-ai-deployment/
 │   │   └── utility.py
 │   └── embedded_inference_server/
 │       ├── README.md
+│       ├── inference_runner.py
+│       ├── model_config_loader.py
+│       ├── models_config.yaml
 │       └── server_app.py
 ├── drpai/                           # Shared Python library (models/runtime abstractions)
 │   └── README.md

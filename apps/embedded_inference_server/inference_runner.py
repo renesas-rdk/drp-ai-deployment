@@ -9,7 +9,7 @@ from typing import Any, Optional
 from drpai import ModelRegistry
 from drpai.types import Detections, Keypoints, OBBDetections
 
-from apps.drpai_demo.model_config_loader import load_model_entry
+from apps.embedded_inference_server.model_config_loader import load_model_entry
 
 
 TASK_TO_RESULT_TYPE = {

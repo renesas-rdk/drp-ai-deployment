@@ -311,7 +311,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--request-topic", default=DEFAULT_REQUEST_TOPIC, help="ROS2 std_msgs/String request topic")
     parser.add_argument("--response-topic", default=DEFAULT_RESPONSE_TOPIC, help="ROS2 std_msgs/String response topic")
     parser.add_argument("--ros-static-peer", help="Host PC IP address for ROS_STATIC_PEERS")
-    parser.add_argument("--models-config", help="Path to apps/drpai_demo/models_config.yaml")
+    parser.add_argument(
+        "--models-config",
+        help="Optional model config path. Defaults to apps/embedded_inference_server/models_config.yaml",
+    )
     return parser.parse_args()
 
 

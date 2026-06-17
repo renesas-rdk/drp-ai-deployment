@@ -43,8 +43,8 @@ Common arguments:
 - `--out` (required): output report directory
 - `--model` (required): `hrnetv2`, `mediapipe`, `yolov8_detect`, `yolov8_obb`, or `yolox`
 - `--model-path` (required): compiled model deployment folder path on the embedded board
-- `--model-key` (optional): model key from `apps/drpai_demo/models_config.yaml`
-- `--models-config` (optional): model config path visible to the embedded server
+- `--model-key` (optional): model key from `apps/embedded_inference_server/models_config.yaml`
+- `--models-config` (optional): override model config path visible to the embedded server
 - `--request-topic` (optional, default `/drpai_embedded_inference/request`): ROS2 `std_msgs/msg/String` command topic
 - `--response-topic` (optional, default `/drpai_embedded_inference/response`): ROS2 `std_msgs/msg/String` response topic
 - `--request-timeout` (optional, default `60.0`): ROS2 response timeout in seconds
