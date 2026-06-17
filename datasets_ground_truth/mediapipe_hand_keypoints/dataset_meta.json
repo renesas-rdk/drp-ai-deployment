@@ -1,5 +1,5 @@
 {
-  "dataset_name": "mediapipe_hand_keypoints",
+  "dataset_name": "mediapipe_hand_keypoints_selected",
   "schema_version": "drpai_ground_truth_v1",
   "target_model": {
     "model_name": "mediapipe",
