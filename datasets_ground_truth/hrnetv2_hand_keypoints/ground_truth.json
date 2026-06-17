@@ -1,6 +1,6 @@
 {
   "schema_version": "drpai_ground_truth_v1",
-  "dataset_name": "hrnetv2_hand_keypoints_selected",
+  "dataset_name": "hrnetv2_hand_keypoints",
   "target_model": {
     "model_name": "hrnetv2",
     "model_artifact": "hrnetv2_hands_fhd_crop"
@@ -160,7 +160,7 @@
     {
       "sample_id": "IMG_00000003",
       "image": {
-        "path": "images/IMG_00000003_flip.jpg",
+        "path": "images/IMG_00000003.jpg",
         "width": 224,
         "height": 224
       },
@@ -303,7 +303,7 @@
     {
       "sample_id": "IMG_00000004",
       "image": {
-        "path": "images/IMG_00000004_flip.jpg",
+        "path": "images/IMG_00000004.jpg",
         "width": 224,
         "height": 224
       },

@@ -1,6 +1,6 @@
 {
   "schema_version": "drpai_ground_truth_v1",
-  "dataset_name": "yolox_hand_bbox_selected",
+  "dataset_name": "yolox_hand_bbox",
   "target_model": {
     "model_name": "yolox",
     "model_artifact": "yolox_hand_fhd_crop"

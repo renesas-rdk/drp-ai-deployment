@@ -1,5 +1,5 @@
 {
-  "dataset_name": "hrnetv2_hand_keypoints_selected",
+  "dataset_name": "hrnetv2_hand_keypoints",
   "schema_version": "drpai_ground_truth_v1",
   "target_model": {
     "model_name": "hrnetv2",

@@ -1,5 +1,5 @@
 {
-  "dataset_name": "yolox_hand_bbox_selected",
+  "dataset_name": "yolox_hand_bbox",
   "schema_version": "drpai_ground_truth_v1",
   "target_model": {
     "model_name": "yolox",

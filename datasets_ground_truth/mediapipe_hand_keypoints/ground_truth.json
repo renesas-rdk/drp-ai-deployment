@@ -1,6 +1,6 @@
 {
   "schema_version": "drpai_ground_truth_v1",
-  "dataset_name": "mediapipe_hand_keypoints_selected",
+  "dataset_name": "mediapipe_hand_keypoints",
   "target_model": {
     "model_name": "mediapipe",
     "model_artifact": "mp_handlandmark_fhd_crop"
