@@ -86,9 +86,6 @@ source /opt/ros/jazzy/setup.bash
 
 python3 apps/embedded_inference_server/server_app.py \
   --ros-static-peer <host_pc_ip>
-
-python3 apps/embedded_inference_server/server_app.py \
-  --ros-static-peer 10.231.18.155
 ```
 
 When `--model-key` is used by the Host PC evaluator, the server defaults to

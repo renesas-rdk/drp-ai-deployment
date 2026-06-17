@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import os
 import time
 from dataclasses import dataclass
@@ -151,7 +152,20 @@ class InferenceRunner:
         self.model_key = model_key
         self.label_map = resolved_label_map
 
+    def close(self) -> None:
+        model = getattr(self, "model", None)
+        self.model = None
+        if model is not None:
+            close = getattr(model, "close", None)
+            try:
+                if callable(close):
+                    close()
+            finally:
+                gc.collect()
+
     def run(self, image_path: str | Path) -> TimedInferenceResult:
+        if self.model is None:
+            raise RuntimeError("Inference runner is closed")
         image_rgb = load_image(image_path)
 
         t0 = time.perf_counter()

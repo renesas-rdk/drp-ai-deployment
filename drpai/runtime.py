@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 from typing import Any, List, Optional
 
 import numpy as np
@@ -76,3 +77,35 @@ class DRPAIRuntime:
         if isinstance(outputs, (list, tuple)) and len(outputs) == 1:
             return outputs[0]
         return outputs
+
+    def close(self) -> None:
+        """Release MERA runtime references before loading another runner.
+
+        MERA/DRP-AI resources are owned by extension objects, so relying only on
+        outer Python objects going out of scope can leave device allocations live
+        long enough to break a subsequent runner init in the same process.
+        """
+        runner = self._runner
+        dep_obj = self._dep_obj
+        self._runner = None
+        self._dep_obj = None
+
+        try:
+            for obj in (runner, dep_obj):
+                if obj is None:
+                    continue
+                self._call_optional_release(obj)
+        finally:
+            gc.collect()
+
+    @staticmethod
+    def _call_optional_release(obj: Any) -> None:
+        for name in ("close", "Close", "shutdown", "Shutdown", "release", "Release", "destroy", "Destroy"):
+            method = getattr(obj, name, None)
+            if not callable(method):
+                continue
+            try:
+                method()
+            except TypeError:
+                continue
+            return

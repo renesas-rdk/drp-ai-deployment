@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import argparse
 import base64
+import gc
 import json
 import os
+import shutil
 import sys
 import tempfile
 import traceback
@@ -48,6 +50,7 @@ class SessionState:
     work_dir: Path | None = None
 
     def reset(self) -> None:
+        work_dir = self.work_dir
         self.session_id = None
         self.runner = None
         self.model_name = None
@@ -60,6 +63,8 @@ class SessionState:
         self.expected_count = None
         self.finished = False
         self.work_dir = None
+        if work_dir is not None:
+            shutil.rmtree(work_dir, ignore_errors=True)
 
     def prediction_set(self) -> dict[str, Any]:
         if not self.session_id or not self.model_name or not self.model_path or not self.task or not self.result_type:
@@ -98,6 +103,8 @@ class EmbeddedInferenceRosNode:
         self.node = rclpy.create_node("drpai_embedded_inference")
         self.state = SessionState()
         self.models_config = models_config
+        self._cached_runner: Any | None = None
+        self._cached_runner_key: tuple[Any, ...] | None = None
         qos_depth = 10
         self.publisher = self.node.create_publisher(String, response_topic, qos_depth)
         self.subscription = self.node.create_subscription(String, request_topic, self._handle_request, qos_depth)
@@ -117,6 +124,72 @@ class EmbeddedInferenceRosNode:
     def _safe_file_stem(value: str) -> str:
         safe = "".join(ch if ch.isalnum() or ch in {"-", "_", "."} else "_" for ch in value)
         return safe or "image"
+
+    @staticmethod
+    def _runner_key(
+        *,
+        model_name: str,
+        model_path: str,
+        model_key: str | None,
+        models_config: str | None,
+        label_map: dict[Any, Any] | None,
+    ) -> tuple[Any, ...]:
+        labels = tuple(sorted((str(key), str(value)) for key, value in (label_map or {}).items()))
+        return (model_name, model_path, model_key, models_config, labels)
+
+    def _close_cached_runner(self) -> None:
+        runner = self._cached_runner
+        self._cached_runner = None
+        self._cached_runner_key = None
+        if runner is None:
+            return
+
+        close = getattr(runner, "close", None)
+        try:
+            if callable(close):
+                close()
+        finally:
+            gc.collect()
+
+    def _get_or_create_runner(
+        self,
+        *,
+        model_name: str,
+        model_path: str,
+        model_key: str | None,
+        models_config: str | None,
+        label_map: dict[Any, Any] | None,
+    ) -> Any:
+        from apps.embedded_inference_server.inference_runner import InferenceRunner
+
+        resolved_models_config = models_config or self.models_config
+        key = self._runner_key(
+            model_name=model_name,
+            model_path=model_path,
+            model_key=model_key,
+            models_config=resolved_models_config,
+            label_map=label_map,
+        )
+        if self._cached_runner is not None and self._cached_runner_key == key:
+            self.node.get_logger().info(f"Reusing loaded runner for model {model_name}")
+            return self._cached_runner
+
+        self._close_cached_runner()
+        self.node.get_logger().info(f"Loading runner for model {model_name}")
+        runner = InferenceRunner(
+            model_name=model_name,
+            model_path=model_path,
+            model_key=model_key,
+            models_config=resolved_models_config,
+            label_map=label_map,
+        )
+        self._cached_runner = runner
+        self._cached_runner_key = key
+        return runner
+
+    def close(self) -> None:
+        self.state.reset()
+        self._close_cached_runner()
 
     def _response(self, request_id: str | None, ok: bool, payload: dict[str, Any] | None = None, *, error: str | None = None, detail: str | None = None) -> None:
         msg = self._string_type()
@@ -209,21 +282,21 @@ class EmbeddedInferenceRosNode:
         if expected_count is not None and not isinstance(expected_count, int):
             raise ValueError("expected_count must be an integer")
 
-        from apps.embedded_inference_server.inference_runner import InferenceRunner, result_type_for_task, task_for_model
+        from apps.embedded_inference_server.inference_runner import result_type_for_task, task_for_model
 
         task = str(expected_task) if expected_task else task_for_model(model_name)
         result_type = result_type_for_task(task)
-        runner = InferenceRunner(
+        state = self.state
+        state.reset()
+        runner = self._get_or_create_runner(
             model_name=model_name,
             model_path=model_path,
             model_key=model_key,
-            models_config=models_config or self.models_config,
+            models_config=models_config,
             label_map=label_map if isinstance(label_map, dict) else None,
         )
 
         work_dir = Path(tempfile.mkdtemp(prefix=f"drpai_eval_{session_id}_"))
-        state = self.state
-        state.reset()
         state.session_id = session_id
         state.runner = runner
         state.model_name = model_name
@@ -339,7 +412,10 @@ def main() -> int:
     except KeyboardInterrupt:
         print("\nStopping embedded inference ROS2 node", flush=True)
     finally:
-        ros_node.node.destroy_node()
+        try:
+            ros_node.close()
+        finally:
+            ros_node.node.destroy_node()
         rclpy.shutdown()
     return 0
 

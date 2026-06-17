@@ -35,13 +35,13 @@ from evaluation.evaluation_core.report import print_result_tables, write_per_sam
 METRIC_REFERENCES = {
     "detection": (
         "COCO/YOLO-style class-aware greedy matching with AP metrics: "
-        "mAP@0.50 and mAP@0.50:0.95 (10 IoU thresholds, 101-point interpolation). "
+        "mAP@0.50 and mAP@0.50:0.95. "
         "mAP averages classes with at least one GT object in the matched sample. "
         "Also reports precision/recall/F1 and mean IoU at the configured --iou-thres."
     ),
     "obb_detection": (
         "Ultralytics-style OBB validation with class-aware polygon matching and AP metrics: "
-        "mAP@0.50 and mAP@0.50:0.95 (10 IoU thresholds, 101-point interpolation). "
+        "mAP@0.50 and mAP@0.50:0.95. "
         "mAP averages classes with at least one GT object in the matched sample. "
         "Also reports precision/recall/F1 and mean polygon IoU at the configured --iou-thres."
     ),

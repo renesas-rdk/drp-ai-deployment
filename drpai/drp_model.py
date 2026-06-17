@@ -85,6 +85,17 @@ class BaseModel(AbstractBase):
     def is_loaded(self) -> bool:
         return self._loaded
 
+    def close(self) -> None:
+        runtime = self.runtime
+        self.runtime = None
+        self._loaded = False
+        if runtime is None:
+            return
+
+        close = getattr(runtime, "close", None)
+        if callable(close):
+            close()
+
     def get_shape_info(self) -> ModelShapeInfo:
         return self._shape_info
 
