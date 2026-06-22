@@ -68,8 +68,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--iou-thres", type=float, default=0.50, help="IoU threshold for detection and OBB matching")
     parser.add_argument("--pck-thres", type=float, default=0.05, help="Normalized PCK threshold for keypoints")
     parser.add_argument("--strict", action="store_true", help="Enable strict sample matching and validation behavior")
-    parser.add_argument("--export-json", action="store_true", help="Export summary.json")
-    parser.add_argument("--export-csv", action="store_true", help="Export per_sample.csv")
+    parser.add_argument("--export-json", action="store_true", help="Export evaluation_summary.json")
+    parser.add_argument("--export-csv", action="store_true", help="Export evaluation_per_sample.csv")
     return parser.parse_args()
 
 

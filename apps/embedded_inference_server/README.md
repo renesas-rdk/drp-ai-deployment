@@ -139,7 +139,7 @@ Commands:
 - `reset`: clear active session state.
 - `session_start`: load model and start a clean session.
 - `infer`: run one image inference from base64 JSON image bytes.
-- `session_finish`: finalize count checks.
+- `session_finish`: finalize count checks and worker profiling before process teardown.
 - `session_result`: return the final prediction set.
 
 ## Session Start Payload
@@ -172,3 +172,18 @@ Commands:
 ```
 
 The board response includes the appended prediction entry. Visualization generation is optional, requires OpenCV support, and returns `visualization_base64` in the `infer` response when requested.
+
+## Profiling Payload
+
+The worker records resource usage while the evaluator runs. `session_finish` retrieves the final profile before terminating the isolated model process, and `session_result` returns it as the top-level `profiling` object in `embedded_prediction_set.json`.
+
+The profile uses `schema_version: drpai_model_profiling_v1` and contains:
+
+- Pipeline CPU usage for the inference worker and the whole board.
+- Worker RSS and whole-board used memory for each prediction ID.
+- Worker and board memory before model loading, after model loading, and at the session peak.
+- Measurement-scope metadata and the board-memory sampling interval.
+
+Worker CPU is a single-core-equivalent percentage and can exceed 100%. Board CPU is normalized across all cores. Worker peak memory is Linux `VmHWM`; board peak memory is sampled from `/proc/meminfo` every 10 ms. These Linux metrics do not include DRP-AI reserved/device memory.
+
+See [profiling/README.md](../../profiling/README.md) for the Host PC reporting workflow and metric formulas.

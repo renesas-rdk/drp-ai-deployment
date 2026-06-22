@@ -31,6 +31,8 @@ drp-ai-deployment/
 │   └── README.md
 ├── evaluation/                      # Host PC evaluation tool
 │   └── README.md
+├── profiling/                       # Host PC model performance reports
+│   └── README.md
 └── datasets_ground_truth/           # Ground-truth datasets for evaluation
     └── README.md
 ```
@@ -42,6 +44,7 @@ drp-ai-deployment/
 - [`apps/embedded_inference_server/README.md`](apps/embedded_inference_server/README.md): embedded ROS2 inference node for Host PC evaluation.
 - [`drpai/README.md`](drpai/README.md): shared `drpai` Python framework overview.
 - [`evaluation/README.md`](evaluation/README.md): evaluation tool on Host PC.
+- [`profiling/README.md`](profiling/README.md): Host PC latency, FPS, CPU, and memory profiling reports.
 - [`datasets_ground_truth/README.md`](datasets_ground_truth/README.md): dataset contracts and task formats.
 
 ## Quick start
@@ -49,3 +52,4 @@ drp-ai-deployment/
 - Demo app: `python3 apps/drpai_demo/demo_app.py --help`
 - Embedded inference app: `python3 apps/embedded_inference_server/server_app.py --help`
 - Evaluation tool: `python3 evaluation/python_evaluation_tool.py --help`
+- Profiling tool: `python3 profiling/python_profiling_tool.py --help`

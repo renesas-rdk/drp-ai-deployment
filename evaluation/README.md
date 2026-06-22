@@ -1,6 +1,8 @@
 # Evaluation Tool
 
-This folder contains the Host PC evaluation tool for validating embedded-board DRP-AI predictions against ground truth datasets.
+The Evaluation Tool is the model-accuracy validation stage. It verifies whether a compiled model running on the embedded board produces correct results by comparing its predictions with Host-side ground truth and calculating task-specific metrics such as precision, recall, F1, IoU, mAP, EPE, NME, and PCK.
+
+Use this tool first to confirm model correctness before assessing execution performance with the [Model Profiling Tool](../profiling/README.md).
 
 The public evaluator flow is:
 
@@ -9,8 +11,7 @@ The public evaluator flow is:
 3. Save the returned prediction set as `reports/<run_name>/embedded_prediction_set.json`.
 4. Validate the prediction set contract.
 5. Run the existing metric calculation and write reports.
-
-Ground-truth labels and annotations are never sent to the embedded board.
+6. After reviewing accuracy, optionally generate the performance report with the Host profiling tool.
 
 ## Prerequisite
 
@@ -51,10 +52,10 @@ Common arguments:
 - `--save-visualizations` (optional): save per-image visualizations returned by the board
 - `--ros-static-peer` (optional): Embedded board IP address for `ROS_STATIC_PEERS`
 - `--conf-thres`, `--iou-thres`, `--pck-thres`, `--strict`: metric controls
-- `--export-json` (optional): export `summary.json`
-- `--export-csv` (optional): export `per_sample.csv`
+- `--export-json` (optional): export `evaluation_summary.json`
+- `--export-csv` (optional): export `evaluation_per_sample.csv`
 
-The evaluator always writes `summary.md`. Use `--export-json` and `--export-csv` when machine-readable report files are needed.
+The evaluator always writes `evaluation_summary.md`. Use `--export-json` and `--export-csv` when machine-readable report files are needed.
 
 ## ROS2 Transport
 
@@ -141,9 +142,9 @@ python3 evaluation/python_evaluation_tool.py \
 ```text
 reports/<run_name>/
 ├── embedded_prediction_set.json
-├── summary.md
-├── summary.json                     # only with --export-json
-├── per_sample.csv                   # only with --export-csv
+├── evaluation_summary.md
+├── evaluation_summary.json          # only with --export-json
+├── evaluation_per_sample.csv        # only with --export-csv
 └── visualizations/                  # only with --save-visualizations
 ```
 
@@ -189,3 +190,7 @@ Keypoint metrics:
 - `Mean NME`: EPE normalized by object size (scale-independent error). Lower is better.
 - `Mean PCK`: Percentage of keypoints within an allowed error threshold. Higher is better.
 - `EPE Range` / `PCK Range`: Shows best-to-worst variation across samples; large range means unstable performance.
+
+## Model Profiling
+
+Performance profiling is a separate Host PC workflow that uses the prediction set created by evaluation. See the [Model Profiling Tool guide](../profiling/README.md) for prerequisites, CLI usage, profiling metrics, and generated report files.

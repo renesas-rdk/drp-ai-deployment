@@ -7,7 +7,7 @@ from typing import Any
 
 
 def write_summary_json(out_dir: Path, summary: dict[str, Any]) -> Path:
-    path = out_dir / "summary.json"
+    path = out_dir / "evaluation_summary.json"
     with path.open("w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2, ensure_ascii=False)
         f.write("\n")
@@ -15,7 +15,7 @@ def write_summary_json(out_dir: Path, summary: dict[str, Any]) -> Path:
 
 
 def write_per_sample_csv(out_dir: Path, rows: list[dict[str, Any]]) -> Path:
-    path = out_dir / "per_sample.csv"
+    path = out_dir / "evaluation_per_sample.csv"
     fieldnames: list[str] = []
     for row in rows:
         for key in row:
@@ -144,7 +144,7 @@ def write_summary_md(
     summary: dict[str, Any],
     per_sample_rows: list[dict[str, Any]],
 ) -> Path:
-    path = out_dir / "summary.md"
+    path = out_dir / "evaluation_summary.md"
 
     overall = summary.get("overall", {})
     per_class = summary.get("per_class", {})

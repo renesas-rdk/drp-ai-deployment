@@ -14,6 +14,7 @@ from drpai import ModelRegistry
 from drpai.types import Detections, Keypoints, OBBDetections
 
 from apps.embedded_inference_server.model_config_loader import load_model_entry
+from apps.embedded_inference_server.resource_profiler import ResourceProfiler
 
 
 TASK_TO_RESULT_TYPE = {
@@ -131,6 +132,7 @@ class InferenceRunner:
         model_key: str | None = None,
         models_config: str | None = None,
         label_map: Optional[dict[Any, Any]] = None,
+        resource_profiler: ResourceProfiler | None = None,
     ) -> None:
         resolved_label_map = normalize_label_map(label_map)
         preprocess_overrides: dict[str, Any] | None = None
@@ -159,6 +161,7 @@ class InferenceRunner:
         self.model_path = model_path
         self.model_key = model_key
         self.label_map = resolved_label_map
+        self.resource_profiler = resource_profiler
 
     def close(self) -> None:
         model = getattr(self, "model", None)
@@ -171,10 +174,11 @@ class InferenceRunner:
             finally:
                 gc.collect()
 
-    def run(self, image_path: str | Path) -> TimedInferenceResult:
+    def run(self, image_path: str | Path, *, prediction_id: str) -> TimedInferenceResult:
         if self.model is None:
             raise RuntimeError("Inference runner is closed")
         image_rgb = load_image(image_path)
+        profile_sample = self.resource_profiler.begin_sample(prediction_id) if self.resource_profiler is not None else None
 
         t0 = time.perf_counter()
         model_input = self.model.preprocess(image_rgb)
@@ -187,6 +191,9 @@ class InferenceRunner:
         t4 = time.perf_counter()
         result = self.model.postprocess(raw_output)
         t5 = time.perf_counter()
+
+        if profile_sample is not None:
+            self.resource_profiler.end_sample(profile_sample)
 
         latency_ms = {
             "preprocess": round((t1 - t0) * 1000.0, 3),
@@ -211,8 +218,11 @@ def _inference_worker_main(
     runner_kwargs: dict[str, Any],
 ) -> None:
     runner: InferenceRunner | None = None
+    resource_profiler: ResourceProfiler | None = None
     try:
-        runner = InferenceRunner(**runner_kwargs)
+        resource_profiler = ResourceProfiler()
+        runner = InferenceRunner(**runner_kwargs, resource_profiler=resource_profiler)
+        resource_profiler.mark_model_loaded()
         response_queue.put({"ok": True, "label_map": runner.label_map})
     except Exception as exc:
         response_queue.put(_worker_error_payload(exc))
@@ -228,8 +238,14 @@ def _inference_worker_main(
                 return
             if command == "run":
                 try:
-                    result = runner.run(request["image_path"])
+                    result = runner.run(request["image_path"], prediction_id=request["prediction_id"])
                     response_queue.put({"ok": True, "result": result})
+                except Exception as exc:
+                    response_queue.put(_worker_error_payload(exc))
+                continue
+            if command == "finalize_profile":
+                try:
+                    response_queue.put({"ok": True, "profiling": resource_profiler.finalize()})
                 except Exception as exc:
                     response_queue.put(_worker_error_payload(exc))
                 continue
@@ -237,6 +253,8 @@ def _inference_worker_main(
     finally:
         if runner is not None:
             runner.close()
+        if resource_profiler is not None:
+            resource_profiler.close()
 
 
 class ProcessInferenceRunner:
@@ -260,6 +278,7 @@ class ProcessInferenceRunner:
         self._request_timeout = float(request_timeout)
         self._stop_timeout = float(stop_timeout)
         self._closed = False
+        self._profile_finalized = False
 
         ctx = mp.get_context("spawn")
         self._request_queue = ctx.Queue(maxsize=1)
@@ -284,10 +303,14 @@ class ProcessInferenceRunner:
             raise RuntimeError(self._format_worker_error("worker_start", response))
         self.label_map = normalize_label_map(response.get("label_map"))
 
-    def run(self, image_path: str | Path) -> TimedInferenceResult:
+    def run(self, image_path: str | Path, *, prediction_id: str) -> TimedInferenceResult:
         if self._closed:
             raise RuntimeError("Inference worker is closed")
-        self._request_queue.put({"command": "run", "image_path": os.fspath(image_path)})
+        if self._profile_finalized:
+            raise RuntimeError("Inference worker profile is finalized")
+        self._request_queue.put(
+            {"command": "run", "image_path": os.fspath(image_path), "prediction_id": prediction_id}
+        )
         response = self._get_response(timeout=self._request_timeout, command="run")
         if response.get("ok") is not True:
             raise RuntimeError(self._format_worker_error("run", response))
@@ -295,6 +318,21 @@ class ProcessInferenceRunner:
         if not isinstance(result, TimedInferenceResult):
             raise RuntimeError(f"Malformed inference worker response from run: {type(result).__name__}")
         return result
+
+    def finalize_profile(self) -> dict[str, Any]:
+        if self._closed:
+            raise RuntimeError("Inference worker is closed")
+        if self._profile_finalized:
+            raise RuntimeError("Inference worker profile is already finalized")
+        self._request_queue.put({"command": "finalize_profile"})
+        response = self._get_response(timeout=self._request_timeout, command="finalize_profile")
+        if response.get("ok") is not True:
+            raise RuntimeError(self._format_worker_error("finalize_profile", response))
+        profiling = response.get("profiling")
+        if not isinstance(profiling, dict):
+            raise RuntimeError("Malformed inference worker profiling response")
+        self._profile_finalized = True
+        return profiling
 
     def close(self) -> None:
         if self._closed:

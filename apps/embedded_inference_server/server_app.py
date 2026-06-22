@@ -44,6 +44,7 @@ class SessionState:
     result_type: str | None = None
     label_map: dict[int, str] = field(default_factory=dict)
     predictions: list[dict[str, Any]] = field(default_factory=list)
+    profiling: dict[str, Any] | None = None
     expected_count: int | None = None
     finished: bool = False
     work_dir: Path | None = None
@@ -59,6 +60,7 @@ class SessionState:
         self.result_type = None
         self.label_map = {}
         self.predictions = []
+        self.profiling = None
         self.expected_count = None
         self.finished = False
         self.work_dir = None
@@ -68,6 +70,8 @@ class SessionState:
     def prediction_set(self) -> dict[str, Any]:
         if not self.session_id or not self.model_name or not self.model_path or not self.task or not self.result_type:
             raise RuntimeError("No active session")
+        if not self.finished or self.profiling is None:
+            raise RuntimeError("Session result is not finalized")
         return {
             "schema_version": "drpai_embedded_prediction",
             "prediction_id": self.session_id,
@@ -81,6 +85,7 @@ class SessionState:
             "result_type": self.result_type,
             "predictions": self.predictions,
             "prediction_count": len(self.predictions),
+            "profiling": self.profiling,
         }
 
 
@@ -305,7 +310,7 @@ class EmbeddedInferenceRosNode:
 
         from apps.embedded_inference_server.inference_runner import result_to_payload
 
-        timed = state.runner.run(local_image_path)
+        timed = state.runner.run(local_image_path, prediction_id=image_id)
         result_payload = result_to_payload(timed.result)
         entry = {
             "prediction_id": image_id,
@@ -337,7 +342,11 @@ class EmbeddedInferenceRosNode:
             raise RuntimeError("No active session")
         if state.expected_count is not None and state.expected_count != len(state.predictions):
             raise RuntimeError(f"Expected {state.expected_count} predictions but received {len(state.predictions)}")
-        self._close_active_runner()
+        runner = state.runner
+        try:
+            state.profiling = runner.finalize_profile()
+        finally:
+            self._close_active_runner()
         state.finished = True
         return {"prediction_count": len(state.predictions)}
 
