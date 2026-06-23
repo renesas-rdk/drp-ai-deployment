@@ -62,34 +62,38 @@ The HTML report contains inline CSS and SVG. It does not require a web server, J
 
 ## Profiling Metrics
 
-| Metric              | Calculation                                                     | Scope                                   |
-| ------------------- | --------------------------------------------------------------- | --------------------------------------- |
-| Preprocess latency  | Wall time around `model.preprocess()`                           | Worker pipeline                         |
-| Inference latency   | Wall time around `model.inference()`                            | Worker pipeline                         |
-| Postprocess latency | Wall time around `model.postprocess()`                          | Worker pipeline                         |
-| Total latency       | Wall time from preprocess start to postprocess end              | Worker pipeline                         |
-| FPS                 | `1000 / mean(total_latency_ms)`                                 | Selected non-warm-up samples            |
-| Worker CPU          | Process user and system CPU delta divided by pipeline wall time | Single-core equivalent; may exceed 100% |
-| Board CPU           | Busy CPU delta from aggregate `/proc/stat` counters             | Whole board, normalized to 0-100%       |
-| Worker peak memory  | Linux `VmHWM` high-water RSS                                    | Worker lifetime, including model load   |
-| Board peak memory   | Maximum sampled `MemTotal - MemAvailable`                       | Whole board session                     |
+| Metric                        | Description                                                  | Calculation                                                     | Scope                                            |
+| ----------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------ |
+| Preprocess latency            | Time spent preparing one decoded image for model input.      | Wall time around `model.preprocess()`                           | Inference process pipeline                       |
+| Inference latency             | Time spent running the main model inference call.            | Wall time around `model.inference()`                            | Inference process pipeline                       |
+| Postprocess latency           | Time spent converting raw model output into predictions.     | Wall time around `model.postprocess()`                          | Inference process pipeline                       |
+| Total latency                 | End-to-end measured model pipeline time for one sample.      | Wall time from preprocess start to postprocess end              | Inference process pipeline                       |
+| FPS                           | Estimated pipeline throughput after warm-up exclusion.       | `1000 / mean(total_latency_ms)`                                 | Selected non-warm-up samples                     |
+| Inference process CPU         | CPU consumed by the isolated model runner process.           | Process user and system CPU delta divided by pipeline wall time | Single-core equivalent; may exceed 100%          |
+| Board system CPU              | Total Linux CPU activity observed on the embedded board.     | Busy CPU delta from aggregate `/proc/stat` counters             | Whole board, normalized to 0-100%                |
+| Inference process peak RSS    | Peak resident memory used by the isolated model process.     | Linux `VmHWM` high-water RSS                                    | Inference process lifetime, including model load |
+| Board system peak used memory | Peak observed Linux memory in use across the embedded board. | Maximum sampled `MemTotal - MemAvailable`                       | Whole board session                              |
 
-Latency and CPU exclude image decoding, ROS2/base64 transfer, model loading, visualization generation, and Host PC work. Memory covers the worker session from before model loading through finalization. Board memory is sampled every 10 ms.
+Human-facing reports use `Inference process` for the isolated Python model runner and `Board system` for the whole embedded Linux board. The JSON contract still uses the original `worker_*` and `board_*` field names for compatibility between the embedded server and profiling CLI.
+
+Latency and CPU exclude image decoding, ROS2/base64 transfer, model loading, visualization generation, and Host PC work. Memory covers the inference process session from before model loading through finalization. Board system memory is sampled every 10 ms.
+
+The CPU Usage report also shows the embedded-board logical CPU count. `Inference process CPU` is intentionally reported as a single-core-equivalent value, where `100%` means one full logical CPU. The profiler records total CPU time for the inference process, so it cannot accurately split that process CPU usage by individual CPU/core in the offline report.
 
 The Markdown and terminal reports contain:
 
 - Minimum, mean, p50, p95, and maximum latency for each pipeline stage.
 - Pipeline FPS.
-- Worker and board CPU statistics.
-- Worker and board baseline, after-model-load, peak, and growth memory.
+- Inference process and board system CPU statistics.
+- Inference process and board system baseline, after-model-load, peak, and growth memory.
 - A per-sample table containing all latency and resource values.
 
 The optional HTML report adds:
 
 - Stacked pipeline-stage latency bars.
 - Total-latency and effective-FPS charts.
-- Worker and board CPU charts.
-- Worker RSS and board used-memory charts.
+- Inference process and board system CPU charts.
+- Inference process RSS and board system used-memory charts.
 
 ## Prediction Profiling Contract
 
@@ -104,6 +108,7 @@ The embedded server adds a top-level `profiling` object without changing the exi
       "memory_window": "worker_session_including_model_load",
       "worker_cpu_normalization": "single_core_equivalent",
       "board_cpu_normalization": "all_cores",
+      "board_cpu_count": 8,
       "board_memory_sample_interval_ms": 10.0
     },
     "session_memory_mib": {
@@ -132,7 +137,6 @@ The profiling CLI validates that every prediction has exactly one profiling samp
 ## Measurement Notes
 
 - Model loading is included in peak memory but is not reported as latency or CPU usage.
-- MediaPipe can run an ROI-refinement inference from inside `postprocess()`. When triggered, that additional accelerator execution is counted as postprocess latency.
-- Board CPU and memory include unrelated processes running during the evaluation session.
+- Board system CPU and memory include unrelated processes running during the evaluation session.
 - Linux RSS does not include DRP-AI reserved/device memory. Device memory requires separate vendor or driver telemetry.
 - Profiling adds small `/proc` sampling overhead and should be treated as performance measurement instrumentation rather than a zero-overhead production mode.

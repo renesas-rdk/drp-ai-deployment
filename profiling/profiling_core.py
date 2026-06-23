@@ -53,6 +53,14 @@ def _number(value: Any, context: str, *, upper: float | None = None) -> float:
     return number
 
 
+def _positive_integer(value: Any, context: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ProfilingError(f"{context} must be an integer")
+    if value <= 0:
+        raise ProfilingError(f"{context} must be > 0")
+    return value
+
+
 def percentile(values: list[float], fraction: float) -> float:
     if not values:
         raise ProfilingError("Cannot calculate a percentile from an empty value set")
@@ -149,6 +157,7 @@ def _validate_profile(prediction_set: dict[str, Any], prediction_ids: set[str]) 
     )
     if sample_interval <= 0.0:
         raise ProfilingError("profiling.measurement.board_memory_sample_interval_ms must be > 0")
+    _positive_integer(measurement.get("board_cpu_count"), "profiling.measurement.board_cpu_count")
 
     session_memory = profile.get("session_memory_mib")
     if not isinstance(session_memory, dict):
@@ -236,12 +245,8 @@ def build_profile_report(
     session_memory = profile["session_memory_mib"]
     worker_peak = float(session_memory["worker_peak_rss"])
     board_peak = float(session_memory["board_peak_used"])
-    report_warnings = list(warnings or [])
     inference = prediction_set.get("inference") if isinstance(prediction_set.get("inference"), dict) else {}
-    if inference.get("model_name") == "mediapipe":
-        report_warnings.append(
-            "MediaPipe may run ROI refinement inference inside postprocess; that accelerator time is classified as postprocess."
-        )
+    measurement = profile["measurement"]
 
     return {
         "metadata": {
@@ -250,11 +255,12 @@ def build_profile_report(
             "model_name": inference.get("model_name"),
             "model_key": inference.get("model_key"),
             "task": inference.get("task"),
+            "board_cpu_count": measurement.get("board_cpu_count"),
             "sample_count": len(rows),
             "measured_sample_count": len(measured_rows),
             "warmup_samples": warmup_samples,
         },
-        "measurement": profile["measurement"],
+        "measurement": measurement,
         "latency_ms": latency_stats,
         "pipeline_fps": 0.0 if latency_stats["total"]["mean"] <= 0.0 else 1000.0 / latency_stats["total"]["mean"],
         "cpu_percent": cpu_stats,
@@ -269,5 +275,4 @@ def build_profile_report(
             "board_growth_from_baseline": board_peak - float(session_memory["board_baseline_used"]),
         },
         "samples": rows,
-        "warnings": report_warnings,
     }

@@ -24,6 +24,17 @@ def parse_proc_stat(text: str) -> tuple[int, int]:
     raise RuntimeError("Unable to read aggregate CPU counters from /proc/stat")
 
 
+def parse_proc_stat_cpu_count(text: str) -> int:
+    count = 0
+    for line in text.splitlines():
+        fields = line.split()
+        if fields and fields[0].startswith("cpu") and fields[0][3:].isdigit():
+            count += 1
+    if count <= 0:
+        raise RuntimeError("Unable to read logical CPU count from /proc/stat")
+    return count
+
+
 def parse_meminfo_used_kib(text: str) -> int:
     values: dict[str, int] = {}
     for line in text.splitlines():
@@ -60,6 +71,10 @@ def calculate_board_cpu_percent(before: tuple[int, int], after: tuple[int, int])
 
 def read_board_cpu_snapshot(path: Path = Path("/proc/stat")) -> tuple[int, int]:
     return parse_proc_stat(path.read_text(encoding="utf-8"))
+
+
+def read_board_cpu_count(path: Path = Path("/proc/stat")) -> int:
+    return parse_proc_stat_cpu_count(path.read_text(encoding="utf-8"))
 
 
 def read_board_memory_used_mib(path: Path = Path("/proc/meminfo")) -> float:
@@ -112,6 +127,7 @@ class BoardMemorySampler:
 
 class ResourceProfiler:
     def __init__(self, sample_interval_sec: float = RESOURCE_SAMPLE_INTERVAL_SEC) -> None:
+        self._board_cpu_count = read_board_cpu_count()
         self._worker_baseline_rss_mib = read_process_memory_mib("VmRSS")
         self._sampler = BoardMemorySampler(sample_interval_sec)
         self._sampler.start()
@@ -169,6 +185,7 @@ class ResourceProfiler:
                 "memory_window": "worker_session_including_model_load",
                 "worker_cpu_normalization": "single_core_equivalent",
                 "board_cpu_normalization": "all_cores",
+                "board_cpu_count": self._board_cpu_count,
                 "board_memory_sample_interval_ms": round(self._sampler.interval_sec * 1000.0, 3),
             },
             "session_memory_mib": {
