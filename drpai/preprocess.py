@@ -59,7 +59,19 @@ def letterbox_resize(input_data: np.ndarray, target_size: Tuple[int, int], *, pa
     left = pad_w // 2
     top = pad_h // 2
 
-    resized = cv2.resize(input_data, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+    if (new_h, new_w) == (orig_h, orig_w):
+        resized = input_data
+    else:
+        resized = cv2.resize(input_data, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+
+    if pad_w == 0 and pad_h == 0:
+        return LetterboxResult(
+            image=resized,
+            scale=float(r),
+            left=int(left),
+            top=int(top),
+            new_size=(int(new_h), int(new_w)),
+        )
 
     if input_data.ndim == 3:
         result = np.full((target_h, target_w, input_data.shape[2]), pad_value, dtype=resized.dtype)
@@ -69,6 +81,54 @@ def letterbox_resize(input_data: np.ndarray, target_size: Tuple[int, int], *, pa
         result[top : top + new_h, left : left + new_w] = resized
 
     return LetterboxResult(image=result, scale=float(r), left=int(left), top=int(top), new_size=(int(new_h), int(new_w)))
+
+
+def format_image_for_model(
+    image: np.ndarray,
+    *,
+    scale: Optional[float],
+    to_chw: bool,
+    add_batch_dim: bool,
+    input_color_space: str = "rgb",
+    model_color_space: str = "rgb",
+) -> np.ndarray:
+    """Convert an HWC image to the model tensor layout with fewer temporaries."""
+
+    src = str(input_color_space).strip().lower()
+    dst = str(model_color_space).strip().lower()
+    if src not in ("rgb", "bgr"):
+        raise ValueError(f"Unsupported input_color_space '{input_color_space}', expected 'rgb' or 'bgr'")
+    if dst not in ("rgb", "bgr"):
+        raise ValueError(f"Unsupported model_color_space '{model_color_space}', expected 'rgb' or 'bgr'")
+
+    scale_f = None if scale is None else float(scale)
+    if to_chw and image.ndim == 3 and image.shape[-1] in (1, 3):
+        h, w, c = image.shape
+        out = np.empty((c, h, w), dtype=np.float32)
+        if c == 3:
+            channel_order = (2, 1, 0) if src != dst else (0, 1, 2)
+        else:
+            channel_order = (0,)
+
+        for out_channel, in_channel in enumerate(channel_order):
+            src_plane = image[:, :, in_channel]
+            if scale_f is None or scale_f == 1.0:
+                out[out_channel, :, :] = src_plane
+            else:
+                np.multiply(src_plane, np.float32(scale_f), out=out[out_channel, :, :], casting="unsafe")
+        data: np.ndarray = out
+    else:
+        data = image.astype(np.float32, copy=False)
+        if image.ndim == 3 and image.shape[-1] == 3 and src != dst:
+            data = data[..., ::-1]
+        if scale_f is not None and scale_f != 1.0:
+            data = data * scale_f
+        if to_chw:
+            data = convert_to_chw_if_needed(data, enabled=True)
+
+    if add_batch_dim and data.ndim == 3:
+        data = np.expand_dims(data, axis=0)
+    return data
 
 
 def direct_resize_if_needed(input_data: np.ndarray, input_size: Optional[Tuple[int, int]]) -> np.ndarray:

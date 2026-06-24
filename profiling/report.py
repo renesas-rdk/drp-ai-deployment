@@ -10,6 +10,30 @@ CPU_SCOPE_LABELS = {
     "worker": "Inference process",
     "board": "Board system",
 }
+METADATA_FIELD_LABELS = {
+    "prediction_file": "Prediction file",
+    "prediction_id": "Prediction ID",
+    "model_name": "Model name",
+    "model_key": "Model key",
+    "task": "Task",
+    "sample_count": "Sample count",
+    "measured_sample_count": "Measured sample count",
+    "warmup_samples": "Warm-up samples",
+}
+MEASUREMENT_FIELD_LABELS = {
+    "cpu_window": "CPU measurement window",
+    "memory_window": "Memory measurement window",
+    "worker_cpu_normalization": "Inference process CPU normalization",
+    "board_cpu_normalization": "Board system CPU normalization",
+    "board_cpu_count": "CPU core",
+    "board_memory_sample_interval_ms": "Board system memory sample interval",
+}
+MEASUREMENT_VALUE_LABELS = {
+    "preprocess_inference_postprocess": "preprocess + inference + postprocess",
+    "worker_session_including_model_load": "inference process session including model load",
+    "single_core_equivalent": "single-core equivalent",
+    "all_cores": "all CPU cores",
+}
 
 
 def _format(value: Any) -> str:
@@ -40,19 +64,50 @@ def _latency_rows(report: dict[str, Any]) -> list[list[Any]]:
     return [[stage, *(report["latency_ms"][stage][field] for field in STAT_FIELDS)] for stage in ("preprocess", "inference", "postprocess", "total")]
 
 
+def _display_field_name(key: str, labels: dict[str, str]) -> str:
+    return labels.get(key, key.replace("_", " ").capitalize())
+
+
+def _metadata_rows(report: dict[str, Any]) -> list[list[Any]]:
+    rows: list[list[Any]] = []
+    for key, value in report["metadata"].items():
+        if key == "board_cpu_count":
+            continue
+        rows.append([_display_field_name(key, METADATA_FIELD_LABELS), value])
+    return rows
+
+
+def _display_measurement_value(key: str, value: Any) -> Any:
+    if key == "board_cpu_count":
+        return f"{value} core"
+    if key == "board_memory_sample_interval_ms":
+        return f"{_format(value)} ms"
+    if isinstance(value, str):
+        return MEASUREMENT_VALUE_LABELS.get(value, value.replace("_", " "))
+    return value
+
+
+def _measurement_rows(report: dict[str, Any]) -> list[list[Any]]:
+    measurement = report["measurement"]
+    return [
+        [
+            _display_field_name(key, MEASUREMENT_FIELD_LABELS),
+            _display_measurement_value(key, value),
+        ]
+        for key, value in measurement.items()
+    ]
+
+
 def _cpu_rows(report: dict[str, Any]) -> list[list[Any]]:
     return [[CPU_SCOPE_LABELS[scope], *(report["cpu_percent"][scope][field] for field in STAT_FIELDS)] for scope in ("worker", "board")]
 
 
-def _cpu_notes(report: dict[str, Any]) -> list[str]:
+def _cpu_core_line(report: dict[str, Any]) -> str:
     measurement = report.get("measurement") if isinstance(report.get("measurement"), dict) else {}
     board_cpu_count = measurement.get("board_cpu_count")
-    notes: list[str] = []
     if isinstance(board_cpu_count, int) and not isinstance(board_cpu_count, bool) and board_cpu_count > 0:
-        notes.append(f"Board system CPU is normalized across {board_cpu_count} logical CPU(s).")
-    notes.append("Inference process CPU is single-core equivalent: 100% means one full logical CPU during the measured pipeline window, so multi-threaded CPU work can exceed 100%.")
-    notes.append("The profiler records total CPU time for the inference process; it does not have enough data to split that process CPU usage by individual CPU/core in the offline report.")
-    return notes
+        return f"CPU core: {board_cpu_count} core"
+    return "CPU core: unknown"
 
 
 def _memory_rows(report: dict[str, Any]) -> list[list[Any]]:
@@ -65,17 +120,17 @@ def _memory_rows(report: dict[str, Any]) -> list[list[Any]]:
 
 def _sample_headers() -> list[str]:
     return [
-        "prediction_id",
-        "warmup",
-        "preprocess_ms",
-        "inference_ms",
-        "postprocess_ms",
-        "total_ms",
-        "effective_fps",
-        "inference_process_cpu_%",
-        "board_system_cpu_%",
-        "inference_process_rss_mib",
-        "board_system_used_mib",
+        "Prediction ID",
+        "Warm-up",
+        "Preprocess (ms)",
+        "Inference (ms)",
+        "Postprocess (ms)",
+        "Total (ms)",
+        "Effective FPS",
+        "Inference process CPU (%)",
+        "Board system CPU (%)",
+        "Inference process RSS (MiB)",
+        "Board system used memory (MiB)",
     ]
 
 
@@ -87,17 +142,15 @@ def _sample_rows(report: dict[str, Any]) -> list[list[Any]]:
 
 
 def print_report(report: dict[str, Any]) -> None:
-    metadata = report["metadata"]
     warnings = report.get("warnings") or []
     print("Profiling Results")
-    print(_text_table(["Field", "Value"], [[key, value] for key, value in metadata.items()]))
+    print(_text_table(["Field", "Value"], _metadata_rows(report)))
     print("\nLatency (ms)")
     print(_text_table(["Stage", *STAT_FIELDS], _latency_rows(report)))
     print(f"\nPipeline FPS: {_format(report['pipeline_fps'])}")
     print("\nCPU Usage (%)")
+    print(_cpu_core_line(report))
     print(_text_table(["Scope", *STAT_FIELDS], _cpu_rows(report)))
-    for note in _cpu_notes(report):
-        print(f"Note: {note}")
     print("\nMemory (MiB)")
     print(_text_table(["Scope", "Baseline", "After model load", "Peak", "Growth"], _memory_rows(report)))
     print("\nPer-Sample")
@@ -109,18 +162,16 @@ def print_report(report: dict[str, Any]) -> None:
 
 
 def render_markdown(report: dict[str, Any]) -> str:
-    metadata = report["metadata"]
     warnings = report.get("warnings") or []
     lines = ["# Model Profiling Report", ""]
-    for key, value in metadata.items():
-        lines.append(f"- {key}: `{_format(value)}`")
+    for field, value in _metadata_rows(report):
+        lines.append(f"- {field}: `{_format(value)}`")
     lines.extend(["", "## Latency", "", "| Stage | Min (ms) | Mean (ms) | P50 (ms) | P95 (ms) | Max (ms) |", "|---|---:|---:|---:|---:|---:|"])
     for row in _latency_rows(report):
         lines.append("| " + " | ".join(_format(value) for value in row) + " |")
-    lines.extend(["", f"- Pipeline FPS: `{_format(report['pipeline_fps'])}`", "", "## CPU Usage", "", "| Scope | Min (%) | Mean (%) | P50 (%) | P95 (%) | Max (%) |", "|---|---:|---:|---:|---:|---:|"])
+    lines.extend(["", f"- Pipeline FPS: `{_format(report['pipeline_fps'])}`", "", "## CPU Usage", "", _cpu_core_line(report), "", "| Scope | Min (%) | Mean (%) | P50 (%) | P95 (%) | Max (%) |", "|---|---:|---:|---:|---:|---:|"])
     for row in _cpu_rows(report):
         lines.append("| " + " | ".join(_format(value) for value in row) + " |")
-    lines.extend(["", *[f"- Note: {note}" for note in _cpu_notes(report)]])
     lines.extend(["", "## Memory", "", "| Scope | Baseline (MiB) | After model load (MiB) | Peak (MiB) | Growth (MiB) |", "|---|---:|---:|---:|---:|"])
     for row in _memory_rows(report):
         lines.append("| " + " | ".join(_format(value) for value in row) + " |")
@@ -128,9 +179,9 @@ def render_markdown(report: dict[str, Any]) -> str:
     for row in _sample_rows(report):
         lines.append("| " + " | ".join(_format(value) for value in row) + " |")
     lines.extend(["", "## Measurement Notes", ""])
-    measurement = report["measurement"]
-    for key, value in measurement.items():
-        lines.append(f"- {key}: `{_format(value)}`")
+    lines.extend(["| Field | Value |", "|---|---|"])
+    for field, value in _measurement_rows(report):
+        lines.append(f"| {field} | {_format(value)} |")
     lines.append("- Pipeline latency excludes image decoding, ROS2/base64 transfer, model loading, and visualization.")
     lines.append("- Board system memory is an observed Linux system value and excludes DRP-AI device-reserved memory.")
     if warnings:
@@ -213,10 +264,6 @@ def _html_table(headers: list[str], rows: list[list[Any]]) -> str:
     return f"<div class=\"table-wrap\"><table><thead><tr>{header_html}</tr></thead><tbody>{rows_html}</tbody></table></div>"
 
 
-def _html_notes(notes: list[str]) -> str:
-    return "<ul class=\"notes\">" + "".join(f"<li>{html.escape(note)}</li>" for note in notes) + "</ul>"
-
-
 def render_html(report: dict[str, Any]) -> str:
     samples = report["samples"]
     labels = [str(row["prediction_id"]) for row in samples]
@@ -227,18 +274,18 @@ def render_html(report: dict[str, Any]) -> str:
         _svg_line_chart("CPU usage", labels, [("Inference process", [float(row["worker_cpu_percent"]) for row in samples], "#2563eb"), ("Board system", [float(row["board_cpu_percent"]) for row in samples], "#dc2626")], "%"),
         _svg_line_chart("Memory usage", labels, [("Inference process RSS", [float(row["worker_rss_mib"]) for row in samples], "#7c3aed"), ("Board system used", [float(row["board_memory_used_mib"]) for row in samples], "#ea580c")], "MiB"),
     ]
-    metadata_rows = [[key, value] for key, value in report["metadata"].items()]
+    metadata_rows = _metadata_rows(report)
     warnings = report.get("warnings") or []
     warnings_html = "" if not warnings else "<section><h2>Warnings</h2><ul>" + "".join(f"<li>{html.escape(warning)}</li>" for warning in warnings) + "</ul></section>"
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Model Profiling Report</title><style>
-body{{font-family:system-ui,sans-serif;margin:0;background:#f8fafc;color:#0f172a}}main{{max-width:1280px;margin:auto;padding:28px}}h1,h2{{margin:0 0 16px}}section{{background:white;border:1px solid #e2e8f0;border-radius:10px;padding:20px;margin:18px 0;box-shadow:0 1px 2px #0000000d}}.table-wrap,.chart{{overflow-x:auto}}table{{border-collapse:collapse;width:100%}}th,td{{border-bottom:1px solid #e2e8f0;padding:8px 10px;text-align:right;white-space:nowrap}}th:first-child,td:first-child{{text-align:left}}th{{background:#f1f5f9}}.notes{{color:#475569;margin:14px 0 0;padding-left:20px}}svg{{min-width:720px;width:100%;height:auto}}.axis{{stroke:#334155;stroke-width:1.2}}.grid{{stroke:#e2e8f0;stroke-width:1}}.tick{{font-size:11px;fill:#475569}}.chart-title{{font-size:16px;font-weight:600;fill:#0f172a}}.kpi{{font-size:28px;font-weight:700;color:#0f766e}}
+body{{font-family:system-ui,sans-serif;margin:0;background:#f8fafc;color:#0f172a}}main{{max-width:1280px;margin:auto;padding:28px}}h1,h2{{margin:0 0 16px}}section{{background:white;border:1px solid #e2e8f0;border-radius:10px;padding:20px;margin:18px 0;box-shadow:0 1px 2px #0000000d}}.table-wrap,.chart{{overflow-x:auto}}table{{border-collapse:collapse;width:100%}}th,td{{border-bottom:1px solid #e2e8f0;padding:8px 10px;text-align:right;white-space:nowrap}}th:first-child,td:first-child{{text-align:left}}th{{background:#f1f5f9}}.cpu-core{{color:#475569;margin:0 0 12px}}svg{{min-width:720px;width:100%;height:auto}}.axis{{stroke:#334155;stroke-width:1.2}}.grid{{stroke:#e2e8f0;stroke-width:1}}.tick{{font-size:11px;fill:#475569}}.chart-title{{font-size:16px;font-weight:600;fill:#0f172a}}.kpi{{font-size:28px;font-weight:700;color:#0f766e}}
 </style></head><body><main><h1>Model Profiling Report</h1>
 <section><h2>Run Metadata</h2>{_html_table(["Field", "Value"], metadata_rows)}</section>
 <section><h2>Pipeline FPS</h2><div class="kpi">{_format(report['pipeline_fps'])} FPS</div></section>
 <section><h2>Latency</h2>{_html_table(["Stage", *STAT_FIELDS], _latency_rows(report))}</section>
-<section><h2>CPU Usage</h2>{_html_table(["Scope", *STAT_FIELDS], _cpu_rows(report))}{_html_notes(_cpu_notes(report))}</section>
+<section><h2>CPU Usage</h2><p class="cpu-core">{html.escape(_cpu_core_line(report))}</p>{_html_table(["Scope", *STAT_FIELDS], _cpu_rows(report))}</section>
 <section><h2>Memory</h2>{_html_table(["Scope", "Baseline", "After model load", "Peak", "Growth"], _memory_rows(report))}</section>
 {"".join(f'<section class="chart">{chart}</section>' for chart in charts)}
 <section><h2>Per-Sample</h2>{_html_table(_sample_headers(), _sample_rows(report))}</section>{warnings_html}

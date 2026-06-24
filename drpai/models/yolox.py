@@ -12,6 +12,7 @@ from ..ops import batched_nms_xyxy, clip_boxes_xyxy, sigmoid
 from ..preprocess import (
     build_letterbox_transform,
     ensure_numpy_array,
+    format_image_for_model,
     letterbox_resize,
 )
 from ..utils import TransformParams, map_coordinates_to_original
@@ -36,6 +37,8 @@ class YOLOXPostprocessConfig:
     apply_sigmoid_to_classes: bool = False
     use_objectness: Optional[bool] = None
     pre_nms_topk: Optional[int] = 300
+    # Optional per-output-scale cap before box decode/NMS for dense maps.
+    candidate_topk_per_scale: Optional[int] = None
     max_detections: Optional[int] = 30
     # Drop tiny boxes early to suppress noisy detections.
     min_box_size: float = 4.0
@@ -396,23 +399,14 @@ class YOLOXModel(BaseModel):
         orig_h, orig_w = input_arr.shape[0], input_arr.shape[1]
         lb = letterbox_resize(input_arr, (target_h, target_w), pad_value=float(self.config.pad_value))
 
-        data = lb.image.astype(np.float32, copy=False)
-        data = self._convert_color_space(
-            data,
+        data = format_image_for_model(
+            lb.image,
+            scale=self.config.scale,
+            to_chw=bool(self.config.to_chw),
+            add_batch_dim=bool(self.config.add_batch_dim),
             input_color_space=self.config.input_color_space,
             model_color_space=self.config.model_color_space,
         )
-        if self.config.scale is not None:
-            data = data * float(self.config.scale)
-
-        if self.config.to_chw:
-            if data.ndim == 3:
-                data = np.transpose(data, (2, 0, 1))
-            else:
-                data = data[np.newaxis, ...]
-
-        if self.config.add_batch_dim and data.ndim == 3:
-            data = np.expand_dims(data, axis=0)
 
         self._transform = build_letterbox_transform(orig_w, orig_h, scale=lb.scale, left=lb.left, top=lb.top)
 
@@ -421,9 +415,9 @@ class YOLOXModel(BaseModel):
     def _decode_candidates(
         self, outputs: list[Any] | tuple[Any, ...]
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, int, int]:
-        bboxes: list[list[float]] = []
-        confidences: list[float] = []
-        class_ids: list[int] = []
+        bboxes: list[np.ndarray] = []
+        confidences: list[np.ndarray] = []
+        class_ids: list[np.ndarray] = []
         target_h, target_w = self.config.input_size
 
         for tensor_idx, tensor in enumerate(outputs):
@@ -447,7 +441,7 @@ class YOLOXModel(BaseModel):
             if use_exp_for_wh is None:
                 wh_sample = view[2:4, :, :].reshape(-1).astype(np.float32, copy=False)
                 if wh_sample.size > 0:
-                    q50 = float(np.percentile(wh_sample, 50.0))
+                    q50 = float(np.median(wh_sample))
                     # Compare linear-vs-exp median widths in input-pixel space.
                     w_lin = q50 * stride
                     w_exp = float(np.exp(np.clip(q50, -20.0, 20.0))) * stride
@@ -518,37 +512,67 @@ class YOLOXModel(BaseModel):
                 task="detection",
             )
 
-            for hh in range(height):
-                for ww in range(width):
-                    idx = hh * width + ww
-                    confidence = float(conf_map[idx])
-                    if confidence < float(self.post_config.score_threshold):
-                        continue
-                    if peak_mask is not None and (not bool(peak_mask[hh, ww])):
-                        continue
-                    max_class_id = int(max_class_id_map[idx])
+            candidate_mask = conf_map >= float(self.post_config.score_threshold)
+            if peak_mask is not None:
+                candidate_mask &= peak_mask.reshape(-1)
+            candidate_indices = np.flatnonzero(candidate_mask)
+            if candidate_indices.size == 0:
+                continue
 
-                    cx = (float(view[0, hh, ww]) + float(ww)) * stride
-                    cy = (float(view[1, hh, ww]) + float(hh)) * stride
-                    if use_exp_for_wh:
-                        wval = float(np.exp(np.clip(float(view[2, hh, ww]), -20.0, 20.0))) * stride
-                        hval = float(np.exp(np.clip(float(view[3, hh, ww]), -20.0, 20.0))) * stride
-                    else:
-                        wval = float(view[2, hh, ww]) * stride
-                        hval = float(view[3, hh, ww]) * stride
-                    if wval < float(self.post_config.min_box_size) or hval < float(self.post_config.min_box_size):
-                        continue
+            topk_per_scale = self.post_config.candidate_topk_per_scale
+            if topk_per_scale is not None and int(topk_per_scale) > 0 and candidate_indices.size > int(topk_per_scale):
+                topk = int(topk_per_scale)
+                candidate_scores = conf_map[candidate_indices]
+                top_local = np.argpartition(candidate_scores, -topk)[-topk:]
+                candidate_indices = candidate_indices[top_local]
 
-                    x = cx - wval / 2.0
-                    y = cy - hval / 2.0
-                    x2 = x + wval
-                    y2 = y + hval
+            yy, xx = np.divmod(candidate_indices, width)
+            xx_f = xx.astype(np.float32, copy=False)
+            yy_f = yy.astype(np.float32, copy=False)
 
-                    bboxes.append([x, y, x2, y2])
-                    confidences.append(confidence)
-                    class_ids.append(max_class_id)
+            x_raw = view[0, :, :].reshape(-1)[candidate_indices]
+            y_raw = view[1, :, :].reshape(-1)[candidate_indices]
+            w_raw = view[2, :, :].reshape(-1)[candidate_indices]
+            h_raw = view[3, :, :].reshape(-1)[candidate_indices]
 
-        log_tensor_debug("decoded_candidate_count", np.asarray([len(bboxes)], dtype=np.float32), model="yolox", task="detection", max_elements=1)
+            cx = (x_raw + xx_f) * stride
+            cy = (y_raw + yy_f) * stride
+            if use_exp_for_wh:
+                widths = np.exp(np.clip(w_raw, -20.0, 20.0)).astype(np.float32, copy=False) * stride
+                heights = np.exp(np.clip(h_raw, -20.0, 20.0)).astype(np.float32, copy=False) * stride
+            else:
+                widths = w_raw * stride
+                heights = h_raw * stride
+
+            size_mask = (widths >= float(self.post_config.min_box_size)) & (
+                heights >= float(self.post_config.min_box_size)
+            )
+            if not np.any(size_mask):
+                continue
+
+            cx = cx[size_mask]
+            cy = cy[size_mask]
+            widths = widths[size_mask]
+            heights = heights[size_mask]
+            selected_indices = candidate_indices[size_mask]
+
+            x1 = cx - widths * 0.5
+            y1 = cy - heights * 0.5
+            x2 = x1 + widths
+            y2 = y1 + heights
+
+            bboxes.append(np.stack([x1, y1, x2, y2], axis=1).astype(np.float32, copy=False))
+            confidences.append(conf_map[selected_indices].astype(np.float32, copy=False))
+            class_ids.append(max_class_id_map[selected_indices].astype(np.int64, copy=False))
+
+        candidate_count = int(sum(boxes.shape[0] for boxes in bboxes))
+        log_tensor_debug(
+            "decoded_candidate_count",
+            np.asarray([candidate_count], dtype=np.float32),
+            model="yolox",
+            task="detection",
+            max_elements=1,
+        )
         if not bboxes:
             return (
                 np.zeros((0, 4), dtype=np.float32),
@@ -558,9 +582,9 @@ class YOLOXModel(BaseModel):
                 int(target_w),
             )
         return (
-            np.asarray(bboxes, dtype=np.float32),
-            np.asarray(confidences, dtype=np.float32),
-            np.asarray(class_ids, dtype=np.int64),
+            np.concatenate(bboxes, axis=0).astype(np.float32, copy=False),
+            np.concatenate(confidences, axis=0).astype(np.float32, copy=False),
+            np.concatenate(class_ids, axis=0).astype(np.int64, copy=False),
             int(target_h),
             int(target_w),
         )

@@ -14,7 +14,7 @@ from ..drp_model import BaseModel
 from ..types import OBBDetections
 from ..debug import log_debug_message, log_tensor_debug
 from ..ops import score_threshold_with_mode, sigmoid, softmax
-from ..preprocess import build_letterbox_transform, ensure_numpy_array, letterbox_resize
+from ..preprocess import build_letterbox_transform, ensure_numpy_array, format_image_for_model, letterbox_resize
 from ..utils import TransformParams, map_coordinates_to_original
 
 
@@ -27,6 +27,9 @@ class YOLOv8OBBPreprocessConfig(YOLOv8PreprocessConfig):
 class YOLOv8OBBPostprocessConfig(YOLOv8PostprocessConfig):
     strict_output_schema: bool = True
     require_angle_head: bool = False
+
+
+_OBB_DFL_WEIGHTS = np.arange(REG_MAX, dtype=np.float32)
 
 
 class YOLOv8OBBModel(BaseModel):
@@ -68,25 +71,14 @@ class YOLOv8OBBModel(BaseModel):
         orig_h, orig_w = input_arr.shape[0], input_arr.shape[1]
         lb = letterbox_resize(input_arr, (target_h, target_w), pad_value=float(self.config.pad_value))
 
-        data = lb.image.astype(np.float32, copy=False)
-        data = self._convert_color_space(
-            data,
+        data = format_image_for_model(
+            lb.image,
+            scale=self.config.scale,
+            to_chw=bool(self.config.to_chw),
+            add_batch_dim=bool(self.config.add_batch_dim),
             input_color_space=self.config.input_color_space,
             model_color_space=self.config.model_color_space,
         )
-
-        if self.config.scale is not None:
-            data = data * float(self.config.scale)
-
-        # Convert to CHW and add batch dim if requested
-        if self.config.to_chw:
-            if data.ndim == 3:
-                data = np.transpose(data, (2, 0, 1))
-            else:
-                data = data[np.newaxis, ...]
-
-        if self.config.add_batch_dim and data.ndim == 3:
-            data = np.expand_dims(data, axis=0)
 
         # Save transform params for postprocess mapping
         self._transform = build_letterbox_transform(orig_w, orig_h, scale=lb.scale, left=lb.left, top=lb.top)
@@ -141,8 +133,7 @@ class YOLOv8OBBModel(BaseModel):
             dfl_hwc = np.transpose(dfl, (1, 2, 0))  # (H, W, C)
             dfl_groups = dfl_hwc.reshape(h, w, coords, REG_MAX)
             soft = softmax(dfl_groups, axis=-1)
-            weights = np.arange(REG_MAX, dtype=np.float32)
-            staged = np.tensordot(soft, weights, axes=([3], [0]))
+            staged = np.tensordot(soft, _OBB_DFL_WEIGHTS, axes=([3], [0]))
 
             l = staged[:, :, 0]
             t = staged[:, :, 1]
@@ -191,6 +182,81 @@ class YOLOv8OBBModel(BaseModel):
         angle_all_out = np.concatenate(angle_scales, axis=0)
 
         return dfl_all_out.astype(np.float32), sigmoid_all_out.astype(np.float32), angle_all_out.astype(np.float32)
+
+    def _prediction_scores_for_scale(self, pred_t: np.ndarray) -> tuple[np.ndarray, np.ndarray, int, int]:
+        pred = np.asarray(pred_t)
+        if pred.ndim == 4 and pred.shape[0] == 1:
+            pred = pred[0]
+        c, h, w = pred.shape
+
+        class_scores = pred.reshape(c, h * w)
+        if self._dfl_mode() == 0:
+            class_scores = sigmoid(class_scores, clip=50.0)
+
+        pred_class = np.argmax(class_scores, axis=0).astype(np.int64, copy=False)
+        max_pred = class_scores[pred_class, np.arange(h * w)].astype(np.float32, copy=False)
+        return pred_class, max_pred, h, w
+
+    def _decode_dfl_selected_obb(
+        self,
+        dfl_t: np.ndarray,
+        angle_t: np.ndarray,
+        *,
+        h: int,
+        w: int,
+        local_idx: np.ndarray,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        if local_idx.size == 0:
+            empty = np.zeros((0,), dtype=np.float32)
+            return empty, empty, empty, empty, empty
+
+        dfl = np.asarray(dfl_t)
+        if dfl.ndim == 4 and dfl.shape[0] == 1:
+            dfl = dfl[0]
+        ang = np.asarray(angle_t)
+        if ang.ndim == 4 and ang.shape[0] == 1:
+            ang = ang[0, 0]
+
+        c = int(dfl.shape[0])
+        coords = int(c // REG_MAX)
+        dfl_points = dfl.reshape(c, h * w)[:, local_idx].T.reshape(local_idx.size, coords, REG_MAX)
+        soft = softmax(dfl_points, axis=-1)
+        staged = np.tensordot(soft, _OBB_DFL_WEIGHTS, axes=([2], [0]))
+
+        l = staged[:, 0]
+        t = staged[:, 1]
+        r = staged[:, 2]
+        b = staged[:, 3]
+
+        angle_raw = ang.reshape(-1)[local_idx]
+        angle_rad = (sigmoid(angle_raw, clip=50.0) - 0.25) * math.pi
+        angle_sin = np.sin(angle_rad)
+        angle_cos = np.cos(angle_rad)
+
+        sum_lt_rt = l + r
+        sum_tb_bt = t + b
+        half_diff_x = (r - l) * 0.5
+        half_diff_y = (b - t) * 0.5
+
+        rotated_sub = half_diff_x * angle_cos - half_diff_y * angle_sin
+        rotated_add = half_diff_x * angle_sin + half_diff_y * angle_cos
+
+        mul_val = float(self.image_size) / float(h) if h > 0 else 1.0
+        xs = (local_idx % w).astype(np.float32, copy=False) + 0.5
+        ys = (local_idx // w).astype(np.float32, copy=False) + 0.5
+
+        centers_x = (rotated_sub + xs) * mul_val
+        centers_y = (rotated_add + ys) * mul_val
+        widths = sum_lt_rt * mul_val
+        heights = sum_tb_bt * mul_val
+
+        return (
+            centers_x.astype(np.float32, copy=False),
+            centers_y.astype(np.float32, copy=False),
+            widths.astype(np.float32, copy=False),
+            heights.astype(np.float32, copy=False),
+            angle_rad.astype(np.float32, copy=False),
+        )
 
     def _expected_num_classes(self) -> int:
         label_map = getattr(self, "label_map", None)
@@ -390,10 +456,7 @@ class YOLOv8OBBModel(BaseModel):
         )
         return prediction_tensors, dfl_tensors, angles_tensors, num_classes
 
-    def _score_and_threshold(
-        self, class_scores: np.ndarray, pred_class: np.ndarray
-    ) -> tuple[np.ndarray, np.ndarray]:
-        max_pred = class_scores[np.arange(class_scores.shape[0]), pred_class]
+    def _threshold_scores(self, max_pred: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         probabilities, keep_idx = score_threshold_with_mode(
             max_pred,
             score_threshold=float(self.post_config.score_threshold),
@@ -404,48 +467,120 @@ class YOLOv8OBBModel(BaseModel):
 
         log_tensor_debug(
             "obb_phase_score",
-            np.asarray([class_scores.shape[0], keep_idx.size], dtype=np.float32),
+            np.asarray([max_pred.shape[0], keep_idx.size], dtype=np.float32),
             model="yolov8_obb",
             task="postprocess",
             max_elements=2,
         )
         return probabilities.astype(np.float32, copy=False), keep_idx
 
+    def _score_and_threshold(
+        self, class_scores: np.ndarray, pred_class: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
+        max_pred = class_scores[np.arange(class_scores.shape[0]), pred_class]
+        return self._threshold_scores(max_pred)
+
     def postprocess(self, model_output: Any) -> OBBDetections:
         outputs = self._normalize_model_output(model_output)
 
         preds, num_classes = self._try_decode_flat_output(outputs)
-        if preds is None or num_classes is None:
+        if preds is not None and num_classes is not None:
+            num_grid_points = preds.shape[0]
+            if num_grid_points == 0:
+                return self._empty_obb()
+
+            class_scores = preds[:, 4 : 4 + num_classes]
+            pred_class = np.argmax(class_scores, axis=1)
+            probabilities, keep_idx = self._score_and_threshold(class_scores, pred_class)
+
+            if keep_idx.size == 0:
+                return self._empty_obb()
+
+            centers_x = preds[keep_idx, 0]
+            centers_y = preds[keep_idx, 1]
+            widths = preds[keep_idx, 2]
+            heights = preds[keep_idx, 3]
+            angles_rad = preds[keep_idx, 4 + num_classes]
+            labels = pred_class[keep_idx].astype(np.int64)
+            scores = probabilities[keep_idx].astype(np.float32)
+        else:
             prediction_tensors, dfl_tensors, angles_tensors, num_classes = self._collect_and_validate_outputs(outputs)
-            dfl_all_out, sigmoid_all_out, angle_all_out = self._postprocess_dfl_predictions_obb(
-                prediction_tensors, dfl_tensors, angles_tensors
-            )
-            # Build predictions matrix: dfl(4) + classes + angle(1) -> (num_grid, num_classes+5)
-            preds = np.vstack([dfl_all_out, sigmoid_all_out, angle_all_out.reshape(1, -1)]).T
-            if int(sigmoid_all_out.shape[0]) != int(num_classes):
-                raise ValueError(
-                    f"Decoded class count mismatch: expected {num_classes}, got {int(sigmoid_all_out.shape[0])}"
+            pred_classes_by_scale: list[np.ndarray] = []
+            max_scores_by_scale: list[np.ndarray] = []
+            scale_ranges: list[tuple[int, int, int, int]] = []
+            offset = 0
+            for pred_t in prediction_tensors:
+                pred_class_scale, max_score_scale, h, w = self._prediction_scores_for_scale(pred_t)
+                if int(np.asarray(pred_t).shape[1]) != int(num_classes):
+                    raise ValueError(
+                        f"Inconsistent YOLOv8 OBB class channels: got {np.asarray(pred_t).shape[1]}, "
+                        f"expected {num_classes}"
+                    )
+                pred_classes_by_scale.append(pred_class_scale)
+                max_scores_by_scale.append(max_score_scale)
+                next_offset = offset + int(max_score_scale.shape[0])
+                scale_ranges.append((offset, next_offset, h, w))
+                offset = next_offset
+
+            pred_class = np.concatenate(pred_classes_by_scale, axis=0)
+            max_pred = np.concatenate(max_scores_by_scale, axis=0)
+            probabilities, keep_idx = self._threshold_scores(max_pred)
+            if keep_idx.size == 0:
+                return self._empty_obb()
+
+            labels = pred_class[keep_idx].astype(np.int64, copy=False)
+            scores = probabilities[keep_idx].astype(np.float32, copy=False)
+            if (
+                self.post_config.pre_nms_topk is not None
+                and int(self.post_config.pre_nms_topk) > 0
+                and scores.size > int(self.post_config.pre_nms_topk)
+            ):
+                topk = int(self.post_config.pre_nms_topk)
+                order = scores.argsort()[::-1][:topk]
+                keep_idx = keep_idx[order]
+                labels = labels[order]
+                scores = scores[order]
+
+            centers_x = np.empty((keep_idx.size,), dtype=np.float32)
+            centers_y = np.empty((keep_idx.size,), dtype=np.float32)
+            widths = np.empty((keep_idx.size,), dtype=np.float32)
+            heights = np.empty((keep_idx.size,), dtype=np.float32)
+            angles_rad = np.empty((keep_idx.size,), dtype=np.float32)
+
+            for scale_idx, (start, end, h, w) in enumerate(scale_ranges):
+                scale_mask = (keep_idx >= start) & (keep_idx < end)
+                if not np.any(scale_mask):
+                    continue
+                out_pos = np.nonzero(scale_mask)[0]
+                local_idx = (keep_idx[out_pos] - start).astype(np.int64, copy=False)
+                cx, cy, bw, bh, angle = self._decode_dfl_selected_obb(
+                    dfl_tensors[scale_idx],
+                    angles_tensors[scale_idx],
+                    h=h,
+                    w=w,
+                    local_idx=local_idx,
                 )
-        num_grid_points = preds.shape[0]
-        if num_grid_points == 0:
-            return self._empty_obb()
+                centers_x[out_pos] = cx
+                centers_y[out_pos] = cy
+                widths[out_pos] = bw
+                heights[out_pos] = bh
+                angles_rad[out_pos] = angle
 
-        class_scores = preds[:, 4 : 4 + num_classes]
-
-        pred_class = np.argmax(class_scores, axis=1)
-        probabilities, keep_idx = self._score_and_threshold(class_scores, pred_class)
-
-        if keep_idx.size == 0:
-            return self._empty_obb()
-
-        centers_x = preds[keep_idx, 0]
-        centers_y = preds[keep_idx, 1]
-        widths = preds[keep_idx, 2]
-        heights = preds[keep_idx, 3]
-        angles_rad = preds[keep_idx, 4 + num_classes]
-
-        labels = pred_class[keep_idx].astype(np.int64)
-        scores = probabilities[keep_idx].astype(np.float32)
+        if (
+            preds is not None
+            and self.post_config.pre_nms_topk is not None
+            and int(self.post_config.pre_nms_topk) > 0
+            and scores.size > int(self.post_config.pre_nms_topk)
+        ):
+            topk = int(self.post_config.pre_nms_topk)
+            order = scores.argsort()[::-1][:topk]
+            centers_x = centers_x[order]
+            centers_y = centers_y[order]
+            widths = widths[order]
+            heights = heights[order]
+            angles_rad = angles_rad[order]
+            labels = labels[order]
+            scores = scores[order]
 
         # map centers and sizes back to original image space
         if self._transform is None:
@@ -498,6 +633,19 @@ class YOLOv8OBBModel(BaseModel):
         angles_out = angles_deg[final_keep]
         scores_out = scores[final_keep]
         labels_out = labels[final_keep]
+
+        if (
+            self.post_config.max_detections is not None
+            and int(self.post_config.max_detections) > 0
+            and scores_out.size > int(self.post_config.max_detections)
+        ):
+            topn = int(self.post_config.max_detections)
+            order = scores_out.argsort()[::-1][:topn]
+            centers = centers[order]
+            sizes = sizes[order]
+            angles_out = angles_out[order]
+            scores_out = scores_out[order]
+            labels_out = labels_out[order]
 
         return OBBDetections(centers=centers.astype(np.float32), sizes=sizes.astype(np.float32), angles=angles_out.astype(np.float32), scores=scores_out.astype(np.float32), labels=labels_out.astype(np.int64))
 

@@ -10,7 +10,7 @@ from ..types import Detections
 from ..debug import log_tensor_debug
 from ..utils import TransformParams, map_coordinates_to_original
 from ..ops import clip_boxes_xyxy, filter_boxes_min_size, nms_xyxy, score_threshold_with_mode, softmax
-from ..preprocess import build_letterbox_transform, ensure_numpy_array, letterbox_resize
+from ..preprocess import build_letterbox_transform, ensure_numpy_array, format_image_for_model, letterbox_resize
 
 
 @dataclass
@@ -49,6 +49,7 @@ class YOLOv8PostprocessConfig:
 
 
 REG_MAX = 16
+_DFL_WEIGHTS = np.arange(REG_MAX, dtype=np.float32)
 
 
 class YOLOv8Model(BaseModel):
@@ -89,25 +90,14 @@ class YOLOv8Model(BaseModel):
         orig_h, orig_w = input_arr.shape[0], input_arr.shape[1]
         lb = letterbox_resize(input_arr, (target_h, target_w), pad_value=float(self.config.pad_value))
 
-        data = lb.image.astype(np.float32, copy=False)
-        data = self._convert_color_space(
-            data,
+        data = format_image_for_model(
+            lb.image,
+            scale=self.config.scale,
+            to_chw=bool(self.config.to_chw),
+            add_batch_dim=bool(self.config.add_batch_dim),
             input_color_space=self.config.input_color_space,
             model_color_space=self.config.model_color_space,
         )
-
-        if self.config.scale is not None:
-            data = data * float(self.config.scale)
-
-        # Convert to CHW and add batch dim if requested
-        if self.config.to_chw:
-            if data.ndim == 3:
-                data = np.transpose(data, (2, 0, 1))
-            else:
-                data = data[np.newaxis, ...]
-
-        if self.config.add_batch_dim and data.ndim == 3:
-            data = np.expand_dims(data, axis=0)
 
         # Save transform params for postprocess mapping
         self._transform = build_letterbox_transform(orig_w, orig_h, scale=lb.scale, left=lb.left, top=lb.top)
@@ -160,10 +150,8 @@ class YOLOv8Model(BaseModel):
             # Softmax along REG_MAX dimension
             soft = softmax(dfl_groups, axis=-1)
 
-            # stage_conv: dot with weights [0..REG_MAX-1]
-            weights = np.arange(REG_MAX, dtype=np.float32)
             # resulting staged shape: (H, W, coords)
-            staged = np.tensordot(soft, weights, axes=([3], [0]))
+            staged = np.tensordot(soft, _DFL_WEIGHTS, axes=([3], [0]))
 
             # Extract coordinate channels
             s0 = staged[:, :, 0]
@@ -207,6 +195,75 @@ class YOLOv8Model(BaseModel):
 
         return dfl_all_out.astype(np.float32), sigmoid_all_out.astype(np.float32)
 
+    @staticmethod
+    def _empty_detection() -> Detections:
+        return Detections(
+            boxes=np.zeros((0, 4), dtype=np.float32),
+            scores=np.zeros((0,), dtype=np.float32),
+            labels=np.zeros((0,), dtype=np.int64),
+        )
+
+    def _prediction_scores_for_scale(self, pred_t: np.ndarray) -> tuple[np.ndarray, np.ndarray, int, int]:
+        pred = np.asarray(pred_t)
+        if pred.ndim == 4 and pred.shape[0] == 1:
+            pred = pred[0]
+        c, h, w = pred.shape
+
+        class_scores = pred.reshape(c, h * w)
+        if self._dfl_mode() == 0:
+            class_scores = 1.0 / (1.0 + np.exp(-class_scores))
+
+        pred_class = np.argmax(class_scores, axis=0).astype(np.int64, copy=False)
+        max_pred = class_scores[pred_class, np.arange(h * w)].astype(np.float32, copy=False)
+        return pred_class, max_pred, h, w
+
+    def _decode_dfl_selected(
+        self,
+        dfl_t: np.ndarray,
+        *,
+        h: int,
+        w: int,
+        local_idx: np.ndarray,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        if local_idx.size == 0:
+            empty = np.zeros((0,), dtype=np.float32)
+            return empty, empty, empty, empty
+
+        dfl = np.asarray(dfl_t)
+        if dfl.ndim == 4 and dfl.shape[0] == 1:
+            dfl = dfl[0]
+
+        c = int(dfl.shape[0])
+        coords = int(c // REG_MAX)
+        dfl_points = dfl.reshape(c, h * w)[:, local_idx].T.reshape(local_idx.size, coords, REG_MAX)
+        soft = softmax(dfl_points, axis=-1)
+        staged = np.tensordot(soft, _DFL_WEIGHTS, axes=([2], [0]))
+
+        s0 = staged[:, 0]
+        s1 = staged[:, 1]
+        s2 = staged[:, 2]
+        s3 = staged[:, 3]
+
+        xs = (local_idx % w).astype(np.float32, copy=False) + 0.5
+        ys = (local_idx // w).astype(np.float32, copy=False) + 0.5
+
+        sub0 = xs - s0
+        sub1 = ys - s1
+        add0 = s2 + xs
+        add1 = s3 + ys
+
+        mul_val = float(self.image_size) / float(h) if h > 0 else 1.0
+        centers_x = (sub0 + add0) * (mul_val / 2.0)
+        centers_y = (sub1 + add1) * (mul_val / 2.0)
+        widths = (add0 - sub0) * mul_val
+        heights = (add1 - sub1) * mul_val
+        return (
+            centers_x.astype(np.float32, copy=False),
+            centers_y.astype(np.float32, copy=False),
+            widths.astype(np.float32, copy=False),
+            heights.astype(np.float32, copy=False),
+        )
+
     def postprocess(self, model_output: Any) -> Detections:
         if not isinstance(model_output, (list, tuple)):
             raise ValueError("YOLOv8 Detect expects list/tuple outputs with 6 tensors (pred,dfl)x3")
@@ -236,15 +293,26 @@ class YOLOv8Model(BaseModel):
             max_elements=2,
         )
 
-        dfl_all_out, sigmoid_all_out = self._postprocess_dfl_predictions(prediction_tensors, dfl_tensors)
+        pred_classes_by_scale: list[np.ndarray] = []
+        max_scores_by_scale: list[np.ndarray] = []
+        scale_ranges: list[tuple[int, int, int, int]] = []
+        offset = 0
+        num_classes = int(np.asarray(prediction_tensors[0]).shape[1])
+        for pred_t in prediction_tensors:
+            pred_class_scale, max_score_scale, h, w = self._prediction_scores_for_scale(pred_t)
+            if int(np.asarray(pred_t).shape[1]) != num_classes:
+                raise ValueError(
+                    f"Inconsistent YOLOv8 Detect class channels: got {np.asarray(pred_t).shape[1]}, "
+                    f"expected {num_classes}"
+                )
+            pred_classes_by_scale.append(pred_class_scale)
+            max_scores_by_scale.append(max_score_scale)
+            next_offset = offset + int(max_score_scale.shape[0])
+            scale_ranges.append((offset, next_offset, h, w))
+            offset = next_offset
 
-        preds = np.vstack([dfl_all_out, sigmoid_all_out]).T
-        num_grid_points = preds.shape[0]
-        num_classes = int(sigmoid_all_out.shape[0])
-
-        class_scores = preds[:, 4 : 4 + num_classes]
-        pred_class = np.argmax(class_scores, axis=1)
-        max_pred = class_scores[np.arange(num_grid_points), pred_class]
+        pred_class = np.concatenate(pred_classes_by_scale, axis=0)
+        max_pred = np.concatenate(max_scores_by_scale, axis=0)
 
         probabilities, keep_idx = score_threshold_with_mode(
             max_pred,
@@ -254,16 +322,37 @@ class YOLOv8Model(BaseModel):
         )
 
         if keep_idx.size == 0:
-            return Detections(
-                boxes=np.zeros((0, 4), dtype=np.float32),
-                scores=np.zeros((0,), dtype=np.float32),
-                labels=np.zeros((0,), dtype=np.int64),
-            )
+            return self._empty_detection()
 
-        centers_x = preds[keep_idx, 0]
-        centers_y = preds[keep_idx, 1]
-        widths = preds[keep_idx, 2]
-        heights = preds[keep_idx, 3]
+        pred_class_sub = pred_class[keep_idx].astype(np.int64, copy=False)
+        scores_sub = probabilities[keep_idx].astype(np.float32, copy=False)
+        if (
+            self.post_config.pre_nms_topk is not None
+            and self.post_config.pre_nms_topk > 0
+            and scores_sub.size > self.post_config.pre_nms_topk
+        ):
+            topk = int(self.post_config.pre_nms_topk)
+            ord_pre = scores_sub.argsort()[::-1][:topk]
+            keep_idx = keep_idx[ord_pre]
+            pred_class_sub = pred_class_sub[ord_pre]
+            scores_sub = scores_sub[ord_pre]
+
+        centers_x = np.empty((keep_idx.size,), dtype=np.float32)
+        centers_y = np.empty((keep_idx.size,), dtype=np.float32)
+        widths = np.empty((keep_idx.size,), dtype=np.float32)
+        heights = np.empty((keep_idx.size,), dtype=np.float32)
+
+        for scale_idx, (start, end, h, w) in enumerate(scale_ranges):
+            scale_mask = (keep_idx >= start) & (keep_idx < end)
+            if not np.any(scale_mask):
+                continue
+            out_pos = np.nonzero(scale_mask)[0]
+            local_idx = (keep_idx[out_pos] - start).astype(np.int64, copy=False)
+            cx, cy, bw, bh = self._decode_dfl_selected(dfl_tensors[scale_idx], h=h, w=w, local_idx=local_idx)
+            centers_x[out_pos] = cx
+            centers_y[out_pos] = cy
+            widths[out_pos] = bw
+            heights[out_pos] = bh
 
         if self._transform is None:
             cx_orig, cy_orig = centers_x, centers_y
@@ -280,17 +369,14 @@ class YOLOv8Model(BaseModel):
 
         boxes_xyxy = np.stack([x1, y1, x2, y2], axis=1).astype(np.float32)
 
-        pred_class_sub = pred_class[keep_idx].astype(np.int64)
-        scores_sub = probabilities[keep_idx].astype(np.float32)
-        if self.post_config.pre_nms_topk is not None and self.post_config.pre_nms_topk > 0 and scores_sub.size > self.post_config.pre_nms_topk:
-            topk = int(self.post_config.pre_nms_topk)
-            ord_pre = scores_sub.argsort()[::-1][:topk]
-            boxes_xyxy = boxes_xyxy[ord_pre]
-            pred_class_sub = pred_class_sub[ord_pre]
-            scores_sub = scores_sub[ord_pre]
-
         cand_count = int(scores_sub.shape[0])
-        log_tensor_debug("pre_nms_candidate_count", np.array([float(cand_count)], dtype=np.float32), model="yolov8", task="pre_nms", max_elements=1)
+        log_tensor_debug(
+            "pre_nms_candidate_count",
+            np.array([float(cand_count)], dtype=np.float32),
+            model="yolov8",
+            task="pre_nms",
+            max_elements=1,
+        )
         if cand_count > 0:
             top_n = min(50, cand_count)
             order = scores_sub.argsort()[::-1]

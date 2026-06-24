@@ -13,6 +13,10 @@ models:
       # Lower the model-side score threshold to align with evaluation/conf
       # thresholds (evaluation used conf_thres=0.25).
       score_threshold: 0.25
+      # Cap dense per-scale candidates before geometry decode/NMS. This keeps
+      # postprocess bounded while preserving enough candidates for the final
+      # one-hand selection profile.
+      candidate_topk_per_scale: 100
       # Auto mode falls back to class confidence on scales where objectness is
       # all-zero or too weak to produce thresholded candidates.
       use_objectness: null
@@ -66,9 +70,15 @@ models:
       0: paper
       1: rock
       2: scissor
+    postprocess:
+      pre_nms_topk: 150
+      max_detections: 20
 
   # YOLOv8 OBB models
   yolov8n_obb_soft_objects:
     names:
       0: egg
       1: coke
+    postprocess:
+      pre_nms_topk: 120
+      max_detections: 20
