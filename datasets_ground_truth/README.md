@@ -17,6 +17,9 @@ It intentionally focuses on `dataset_meta.json`, `ground_truth.json`, and `image
 - Shared schema version: `drpai_ground_truth_v1`
 - Coordinate space: `absolute_pixel` for all datasets
 
+To convert external YOLO, Pascal VOC, or COCO dataset exports into this layout, use
+[`../scripts/prepare_ground_truth_dataset.py`](../scripts/README.md).
+
 ## Common Folder Structure
 
 ```text
@@ -53,7 +56,6 @@ It intentionally focuses on `dataset_meta.json`, `ground_truth.json`, and `image
   - `sample_id`: string
   - `image`: `{ "path": "...", "width": int, "height": int }`
   - `objects`: list of annotations
-  - Optional: `split` (exists in `yolov8_rps`)
 
 ## Dataset Summary
 
@@ -119,8 +121,7 @@ Notes:
 3. If prediction payload only contains image path, derive fallback key as image basename without extension and match to `sample_id`.
 4. Treat all coordinates as absolute pixels in image coordinates (origin at top-left).
 5. GT has no confidence score fields; only prediction confidence should drive matching/filtering.
-6. `yolov8_rps` includes `split` per sample (currently all `train`), which you can use for future split-based evaluation.
-7. All current GT coordinates are within image bounds and `dataset_meta` counts match `ground_truth` totals.
+6. All current GT coordinates are within image bounds and `dataset_meta` counts match `ground_truth` totals.
 
 ## Practical Parsing Checklist
 
