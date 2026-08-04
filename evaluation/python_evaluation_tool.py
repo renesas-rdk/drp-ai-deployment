@@ -8,11 +8,6 @@ from typing import Any
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evaluation.communication.embedded_client import (
-    DEFAULT_REQUEST_TOPIC,
-    DEFAULT_RESPONSE_TOPIC,
-    collect_embedded_predictions,
-)
 from evaluation.evaluation_core.io import ensure_output_dir, load_dataset_meta, load_ground_truth, load_prediction_from_file
 from evaluation.evaluation_core.matching import match_prediction_to_gt_sample
 from evaluation.metrics.metrics_detection import evaluate_detection
@@ -54,16 +49,8 @@ METRIC_REFERENCES = {
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Host PC evaluation tool for embedded DRP-AI prediction validation")
     parser.add_argument("--dataset", required=True, help="Path to dataset folder containing dataset_meta.json and ground_truth.json")
+    parser.add_argument("--prediction-set", required=True, help="Path to an embedded_prediction_set.json produced by a board run")
     parser.add_argument("--out", required=True, help="Output report directory")
-    parser.add_argument("--request-topic", default=DEFAULT_REQUEST_TOPIC, help="ROS2 std_msgs/String request topic")
-    parser.add_argument("--response-topic", default=DEFAULT_RESPONSE_TOPIC, help="ROS2 std_msgs/String response topic")
-    parser.add_argument("--ros-static-peer", help="Embedded board IP address for ROS_STATIC_PEERS")
-    parser.add_argument("--model", required=True, help="Registered model name: hrnetv2, mediapipe, yolov8_detect, yolov8_obb, or yolox")
-    parser.add_argument("--model-path", required=True, help="Compiled model deployment folder path on the embedded board")
-    parser.add_argument("--model-key", help="Optional model key from apps/embedded_inference_server/models_config.yaml")
-    parser.add_argument("--models-config", help="Optional override models_config.yaml path used by the embedded server")
-    parser.add_argument("--request-timeout", type=float, default=60.0, help="ROS2 response timeout in seconds")
-    parser.add_argument("--save-visualizations", action="store_true", help="Save per-image visualizations returned by the embedded board")
     parser.add_argument("--conf-thres", type=float, default=0.25, help="Prediction confidence threshold")
     parser.add_argument("--iou-thres", type=float, default=0.50, help="IoU threshold for detection and OBB matching")
     parser.add_argument("--pck-thres", type=float, default=0.05, help="Normalized PCK threshold for keypoints")
@@ -405,27 +392,10 @@ def evaluate_prediction_set(
 def run_evaluation(args: argparse.Namespace) -> tuple[dict[str, Any], list[dict[str, Any]], list[Path]]:
     dataset_dir = Path(args.dataset)
     out_dir = Path(args.out)
+    prediction_path = Path(args.prediction_set)
 
     dataset_meta = load_dataset_meta(dataset_dir)
     ground_truth = load_ground_truth(dataset_dir)
-    validate_dataset_contract(dataset_meta, ground_truth)
-    task, _task_warnings = _task_from_dataset(dataset_meta, ground_truth)
-
-    prediction_path = collect_embedded_predictions(
-        dataset_dir=dataset_dir,
-        ground_truth=ground_truth,
-        task=task,
-        out_dir=out_dir,
-        model=str(args.model),
-        model_path=str(args.model_path),
-        model_key=args.model_key,
-        models_config=args.models_config,
-        request_timeout=float(args.request_timeout),
-        save_visualizations=bool(args.save_visualizations),
-        request_topic=str(args.request_topic),
-        response_topic=str(args.response_topic),
-        ros_static_peer=args.ros_static_peer,
-    )
     prediction = load_prediction_from_file(prediction_path)
 
     return evaluate_prediction_set(

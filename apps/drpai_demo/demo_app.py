@@ -30,10 +30,8 @@ def _ensure_repo_root_on_sys_path() -> None:
 _ensure_repo_root_on_sys_path()
 
 def _load_model_entry(model_key: str, models_config: Optional[str]):
-    try:
-        from .model_config_loader import load_model_entry
-    except ImportError:
-        from apps.drpai_demo.model_config_loader import load_model_entry
+    from apps.board_runner.model_config_loader import load_model_entry
+
     return load_model_entry(model_key, models_config)
 
 # Allow env-style `DEBUG=1` argv token to enable debug; keep other tokens.
@@ -184,7 +182,7 @@ def main(argv: Optional[list[str]] = None) -> None:
     parser.add_argument("--model_key", help="Model key in models_config.yaml (e.g. yolox_hand)")
     parser.add_argument(
         "--models_config",
-        help="Path to models_config.yaml. Defaults to apps/drpai_demo/models_config.yaml",
+        help="Path to models_config.yaml. Defaults to models_config.yaml at the repository root",
     )
     parser.add_argument("--image", help="Path to input image (jpg/png)", required=True)
     args = parser.parse_args(argv)

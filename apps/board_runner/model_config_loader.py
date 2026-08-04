@@ -3,7 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Optional
+
 import yaml
+
 
 @dataclass(frozen=True)
 class ModelEntry:
@@ -13,8 +15,8 @@ class ModelEntry:
     postprocess_overrides: Dict[str, Any]
 
 
-def _default_models_config_path() -> Path:
-    return (Path(__file__).resolve().parent / "models_config.yaml").resolve()
+def default_models_config_path() -> Path:
+    return (Path(__file__).resolve().parents[2] / "models_config.yaml").resolve()
 
 
 def _read_mapping_field(entry: dict[str, Any], field_name: str, model_key: str) -> Dict[str, Any]:
@@ -27,7 +29,7 @@ def _read_mapping_field(entry: dict[str, Any], field_name: str, model_key: str) 
 
 
 def load_model_entry(model_key: str, models_config: Optional[str] = None) -> ModelEntry:
-    cfg_path = Path(models_config).resolve() if models_config else _default_models_config_path()
+    cfg_path = Path(models_config).resolve() if models_config else default_models_config_path()
     if not cfg_path.exists():
         raise FileNotFoundError(f"Models config file not found: {cfg_path}")
 
@@ -40,6 +42,7 @@ def load_model_entry(model_key: str, models_config: Optional[str] = None) -> Mod
     entry = models[model_key] or {}
     if not isinstance(entry, dict):
         raise ValueError(f"Invalid model entry for model key '{model_key}'. Expected mapping")
+
     names = entry.get("names", {})
     label_map: Dict[int, str] = {}
     if isinstance(names, dict):
