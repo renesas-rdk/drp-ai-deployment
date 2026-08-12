@@ -13,22 +13,6 @@ from apps.board_runner.model_config_loader import load_model_entry
 from apps.board_runner.resource_profiler import ResourceProfiler
 
 
-TASK_TO_RESULT_TYPE = {
-    "detection": "Detections",
-    "obb_detection": "OBBDetections",
-    "keypoint_2d": "Keypoints",
-}
-
-
-MODEL_TO_TASK = {
-    "hrnetv2": "keypoint_2d",
-    "mediapipe": "keypoint_2d",
-    "yolov8_detect": "detection",
-    "yolov8_obb": "obb_detection",
-    "yolox": "detection",
-}
-
-
 @dataclass(frozen=True)
 class TimedInferenceResult:
     result: Any
@@ -72,20 +56,6 @@ def normalize_label_map(raw: Optional[dict[Any, Any]]) -> dict[int, str]:
     if not raw:
         return {}
     return {int(key): str(value) for key, value in raw.items()}
-
-
-def result_type_for_task(task: str) -> str:
-    try:
-        return TASK_TO_RESULT_TYPE[task]
-    except KeyError as exc:
-        raise ValueError(f"Unsupported task: {task}") from exc
-
-
-def task_for_model(model_name: str) -> str:
-    try:
-        return MODEL_TO_TASK[model_name]
-    except KeyError as exc:
-        raise ValueError(f"Unsupported model: {model_name}") from exc
 
 
 def result_to_payload(result: Any) -> dict[str, Any]:

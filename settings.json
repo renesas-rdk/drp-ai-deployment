@@ -1,0 +1,40 @@
+{
+  "schema_version": "drpai_run_config_v1",
+
+  "board": {
+    "host": "10.5.5.111",
+    "user": "ubuntu",
+    "workspace": "/home/ubuntu/drpai_ws",
+    "venv": "/home/ubuntu/drpai_ws/.venv-3.12.3"
+  },
+
+  "defaults": {
+    "models_config": "models_config.yaml",
+    "debug": false,
+    "visualize": true,
+    "evaluation": {
+      "conf_thres": 0.25,
+      "iou_thres": 0.50,
+      "pck_thres": 0.05,
+      "strict": true,
+      "export_json": true,
+      "export_csv": true,
+      "warmup_samples": 1,
+      "profiling": true
+    }
+  },
+
+  "runs": [
+    {
+      "name": "mediapipe_eval",
+      "model": "mediapipe",
+      "model_path": "/mnt/data/drpai/rzv2h/ros2_ws/drpai_ws/mp_handlandmark_fhd_crop",
+      "detection": {
+        "images": ["datasets_ground_truth/mediapipe_hand_keypoints/images/IMG_00000002.jpg"]
+      },
+      "evaluation": {
+        "dataset": "datasets_ground_truth/mediapipe_hand_keypoints"
+      }
+    }
+  ]
+}
