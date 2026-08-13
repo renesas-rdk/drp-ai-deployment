@@ -47,8 +47,8 @@ python3 drpai.py --dry-run
 python3 drpai.py
 ```
 
-Results appear under `reports/<run_name>/`, with a cross-run comparison at
-`reports/summary.md`.
+Results appear under `reports/<run_name>/detection/` and `reports/<run_name>/evaluation/`,
+with a cross-run comparison at `reports/summary.md`.
 
 ---
 
@@ -372,17 +372,23 @@ dataclasses in `drpai/models/`, not in the YAML.
 reports/
 ├── summary.md                          cross-run comparison
 └── <run_name>/
-    ├── job.json                        manifest sent to the board
-    ├── run_meta.json                   git SHA, board identity, resolved settings
-    ├── embedded_prediction_set.json    predictions + latency + profiling data
-    ├── evaluation_summary.md           always written in evaluation mode
-    ├── evaluation_summary.json         with export_json
-    ├── evaluation_per_sample.csv       with export_csv
-    ├── profiling_report.md             with profiling
-    ├── profiling_visualization.html    with profiling and visualize
-    ├── board_stderr.log                board-side stderr, verbatim
-    ├── detection/                      overlays from detection mode
-    └── visualizations/                 overlays from evaluation mode
+    ├── detection/                      output from detection mode
+    │   ├── job.json                    manifest sent to the board
+    │   ├── run_meta.json               git SHA, board identity, resolved settings
+    │   ├── embedded_prediction_set.json  predictions + latency + profiling data
+    │   ├── board_stderr.log            board-side stderr, verbatim
+    │   └── visualizations/             overlays, with visualize
+    └── evaluation/                     output from evaluation mode
+        ├── job.json                    manifest sent to the board
+        ├── run_meta.json               git SHA, board identity, resolved settings
+        ├── embedded_prediction_set.json  predictions + latency + profiling data
+        ├── evaluation_summary.md       always written in evaluation mode
+        ├── evaluation_summary.json     with export_json
+        ├── evaluation_per_sample.csv   with export_csv
+        ├── profiling_report.md         with profiling
+        ├── profiling_visualization.html  with profiling and visualize
+        ├── board_stderr.log            board-side stderr, verbatim
+        └── visualizations/             overlays, with visualize
 ```
 
 Terminal output shows the evaluation and profiling tables as they are produced; the

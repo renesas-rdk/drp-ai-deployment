@@ -4,11 +4,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
 
 from cli import job as job_builder
 from cli import remote
@@ -54,7 +60,7 @@ def resolve_passes(run: RunSpec, mode: str) -> list[str]:
 
 
 def _report_dir_for(reports_dir: Path, run: RunSpec, pass_mode: str) -> Path:
-    return reports_dir / run.name / "detection" if pass_mode == "detection" else reports_dir / run.name
+    return reports_dir / run.name / pass_mode
 
 
 def _model_checksum(model_path: Path) -> str:
@@ -74,6 +80,49 @@ def _git_sha(repo_root: Path) -> str | None:
     except OSError:
         return None
     return result.stdout.strip() if result.returncode == 0 else None
+
+
+def _rel(path: Path) -> str:
+    return os.path.relpath(path, Path.cwd())
+
+
+def _print_table(label: str, title: str, df: pd.DataFrame) -> None:
+    print(f"[{label}] {title}:")
+    print(df.to_string(index=False))
+
+
+def _flatten_scores(scores: Any) -> list[float]:
+    if not isinstance(scores, list):
+        return []
+    flat: list[float] = []
+    for value in scores:
+        flat.extend(_flatten_scores(value)) if isinstance(value, list) else flat.append(value)
+    return flat
+
+
+def _detection_results_table(prediction_set: dict[str, Any]) -> pd.DataFrame:
+    rows = []
+    for entry in prediction_set.get("predictions", []):
+        result = entry.get("result") or {}
+        scores = _flatten_scores(result.get("scores"))
+        if "boxes_xyxy" in result:
+            count = len(result["boxes_xyxy"])
+        elif "centers_xy" in result:
+            count = len(result["centers_xy"])
+        elif "keypoints_xy" in result:
+            count = len(result["keypoints_xy"])
+        else:
+            count = 0
+        latency = entry.get("latency_ms") or {}
+        rows.append(
+            {
+                "prediction_id": entry.get("prediction_id"),
+                "detections": count,
+                "mean_score": round(sum(scores) / len(scores), 3) if scores else None,
+                "latency_ms": round(float(latency.get("total", 0.0)), 2),
+            }
+        )
+    return pd.DataFrame(rows)
 
 
 def _print_dry_run_plan(board, run: RunSpec, pass_mode: str, job: dict[str, Any], *, remote_model_path: str) -> None:
@@ -99,9 +148,11 @@ def run_one_pass(
     verbose: bool,
 ) -> RunOutcome:
     report_dir = _report_dir_for(reports_dir, run, pass_mode)
-    job_id = run.name if pass_mode == "evaluation" else f"{run.name}__detection"
+    job_id = run.name if pass_mode == "evaluation" else f"{run.name}_detection"
+    label = f"{run.name} ({pass_mode})"
 
     try:
+        print(f"[{label}] preparing environment to target board...")
         remote_repo_root = remote.sync_repository(board, repo_root, verbose=verbose) if not dry_run else (
             f"{board.workspace}/drp-ai-deployment"
         )
@@ -132,6 +183,7 @@ def run_one_pass(
 
     remote_out_path = f"{board.workspace}/{remote.RUNS_DIR}/{job_id}/out"
     try:
+        print(f"[{label}] executing job {job_id!r} on board...")
         proc = remote.execute_job(
             board, job_path=f"{board.workspace}/{remote.RUNS_DIR}/{job_id}/job.json",
             out_path=remote_out_path, debug=run.debug, verbose=verbose,
@@ -154,17 +206,28 @@ def run_one_pass(
 
     (report_dir / "job.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
 
+    prediction_path = report_dir / "embedded_prediction_set.json"
+    prediction_set = json.loads(prediction_path.read_text(encoding="utf-8"))
+    if pass_mode == "detection":
+        if pd is not None:
+            _print_table(label, "detection results", _detection_results_table(prediction_set))
+    if run.visualize:
+        visualizations_dir = report_dir / "visualizations"
+        if visualizations_dir.is_dir():
+            print(f"[{label}] saving visualization output at {_rel(visualizations_dir)}")
+
     evaluation_summary: dict[str, Any] | None = None
     profiling_report: dict[str, Any] | None = None
     if pass_mode == "evaluation":
         try:
-            evaluation_summary, profiling_report = _evaluate_and_profile(run, report_dir)
+            evaluation_summary, profiling_report = _evaluate_and_profile(run, report_dir, label=label)
         except Exception as exc:
             return RunOutcome(
                 name=run.name, pass_mode=pass_mode, exit_code=EXIT_REPORT_ERROR, report_dir=report_dir, error=str(exc)
             )
 
     _write_run_meta(run, report_dir, repo_root=repo_root, board=board, job=job)
+    print(f"[{label}] get a full report at this path: {_rel(report_dir)}")
 
     return RunOutcome(
         name=run.name, pass_mode=pass_mode, exit_code=EXIT_OK, report_dir=report_dir,
@@ -172,16 +235,18 @@ def run_one_pass(
     )
 
 
-def _evaluate_and_profile(run: RunSpec, report_dir: Path) -> tuple[dict[str, Any], dict[str, Any] | None]:
+def _evaluate_and_profile(run: RunSpec, report_dir: Path, *, label: str) -> tuple[dict[str, Any], dict[str, Any] | None]:
     prediction_path = report_dir / "embedded_prediction_set.json"
     dataset_meta = load_dataset_meta(run.evaluation_dataset)
     ground_truth = load_ground_truth(run.evaluation_dataset)
     prediction = load_prediction_from_file(prediction_path)
 
-    summary, per_sample_rows, _output_paths = evaluate_prediction_set(
+    summary, per_sample_rows, output_paths = evaluate_prediction_set(
         dataset_meta=dataset_meta, ground_truth=ground_truth, prediction=prediction,
         prediction_path=prediction_path, out_dir=report_dir, args=run.evaluation,
     )
+    if pd is not None:
+        _print_table(label, "evaluation results", pd.DataFrame(per_sample_rows))
 
     profiling_report = None
     if run.evaluation.profiling:
@@ -189,9 +254,12 @@ def _evaluate_and_profile(run: RunSpec, report_dir: Path) -> tuple[dict[str, Any
         profiling_report = build_profile_report(
             prediction_set, prediction_path=prediction_path, warmup_samples=run.evaluation.warmup_samples,
         )
+        if pd is not None:
+            _print_table(label, "profiling results", pd.DataFrame(profiling_report["samples"]))
         write_markdown(report_dir / "profiling_report.md", profiling_report)
         if run.visualize:
             write_html(report_dir / "profiling_visualization.html", profiling_report)
+            print(f"[{label}] saving profiling visualization at {_rel(report_dir / 'profiling_visualization.html')}")
 
     return summary, profiling_report
 
@@ -229,6 +297,11 @@ def run_pipeline(
     if not plan:
         raise PipelineError("no run matches the selected --mode", exit_code=EXIT_CONFIG_ERROR)
 
+    print(f"[pipeline] target board: {config.board.user}@{config.board.host} (workspace={config.board.workspace})")
+    print(f"[pipeline] plan ({len(plan)} run/pass(es)):")
+    for i, (run, pass_mode) in enumerate(plan, start=1):
+        print(f"  [{i}] {run.name} ({pass_mode})")
+
     if not dry_run:
         try:
             preflight_runs(config.board, repo_root, [run for run, _ in plan], verbose=verbose)
@@ -237,7 +310,8 @@ def run_pipeline(
 
     staging_root = reports_dir / ".staging"
     outcomes: list[RunOutcome] = []
-    for run, pass_mode in plan:
+    for i, (run, pass_mode) in enumerate(plan, start=1):
+        print(f"\n[pipeline] [{i}/{len(plan)}] {run.name} ({pass_mode})")
         outcome = run_one_pass(
             config.board, run, pass_mode, repo_root=repo_root, reports_dir=reports_dir,
             staging_root=staging_root, dry_run=dry_run, verbose=verbose,
@@ -251,7 +325,8 @@ def run_pipeline(
     if not dry_run:
         from cli.summary import write_summary
 
-        write_summary(reports_dir, outcomes)
+        summary_path = write_summary(reports_dir, outcomes)
+        print(f"[pipeline] generated summary: {_rel(summary_path)}")
 
     failures = [o for o in outcomes if o.error]
     if not failures:

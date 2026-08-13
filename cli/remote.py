@@ -139,6 +139,9 @@ def stage_job(
     <workspace>/.drpai_runs/<run_name>/. Never --delete: board-side outputs (out/)
     must survive being written into the same directory afterward."""
     remote_run_dir = f"{board.workspace}/{RUNS_DIR}/{run_name}/"
+    run_ssh_command(
+        board, f"mkdir -p {shlex.quote(remote_run_dir)}", verbose=verbose
+    )
     args = [f"{job_dir}/", f"{board.user}@{board.host}:{remote_run_dir}"]
     _rsync(args, board, verbose=verbose)
     return f"{board.workspace}/{RUNS_DIR}/{run_name}"

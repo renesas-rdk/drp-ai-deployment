@@ -117,7 +117,7 @@ package "Host PC (Ubuntu 24.04 LTS)" #E8F0FE {
   [profiling/\nlatency - CPU - memory] as PROF
   folder "settings.json\nmodels_config.yaml" as CFG
   folder "datasets_ground_truth/" as GT
-  folder "reports/<run>/" as REPORTS
+  folder "reports/<run>/<mode>/" as REPORTS
 }
 
 cloud "LAN\nssh + rsync" as NET #EEEEEE
@@ -314,7 +314,7 @@ detection mode; step 7 is additionally skipped when `profiling` is `false`.
 | 2 | Preflight | Validate everything checkable without the board (see below). | Exit 1 |
 | 3 | Sync | `rsync` repository → `<workspace>/drp-ai-deployment/`; model folder → `<workspace>/<basename>/`; write `job.json` and staged images → `<workspace>/.drpai_runs/<run>/`. | Exit 2 |
 | 4 | Execute | One `ssh` invocation: `cd <workspace>/drp-ai-deployment && [. <venv>/bin/activate &&] [DEBUG=1] python3 -m apps.board_runner.run_job --job ... --out ...` | Exit 3 |
-| 5 | Fetch | `rsync` `<workspace>/.drpai_runs/<run>/out/` → `reports/<run>/`. | Exit 2 |
+| 5 | Fetch | `rsync` `<workspace>/.drpai_runs/<run>/out/` → `reports/<run>/<mode>/`. | Exit 2 |
 | 6 | Evaluate | `evaluate_prediction_set()` in-process → `evaluation_summary.md` (+ `.json`, `.csv`). | Exit 4 |
 | 7 | Profile | `build_profile_report()` in-process → `profiling_report.md` (+ HTML). | Exit 4 |
 | 8 | Record | Write `run_meta.json`: git SHA, board identity, model checksum, timestamps, resolved settings snapshot. | Exit 4 |
@@ -346,7 +346,7 @@ Every effective value is resolved from four sources, highest precedence first:
 | 3 | `defaults` | Shared across all runs. Prevents the same thresholds being restated per model, where they drift. |
 | 4 | Tool built-in | The dataclass and `argparse` defaults in `evaluation/` and `profiling/`. |
 
-The resolved values — not the source file — are written to `reports/<run>/run_meta.json`,
+The resolved values — not the source file — are written to `reports/<run>/<mode>/run_meta.json`,
 so a report always records the settings that actually produced it.
 
 ---
@@ -601,7 +601,7 @@ typo fails loudly rather than being silently ignored.
 ## 7. Error Handling and Exit Codes
 
 Failures are surfaced where they occur, with the board's stderr preserved verbatim at
-`reports/<run>/board_stderr.log`. A board-side exception is not summarised or reworded by
+`reports/<run>/<mode>/board_stderr.log`. A board-side exception is not summarised or reworded by
 the host.
 
 | Code | Meaning | Typical cause |

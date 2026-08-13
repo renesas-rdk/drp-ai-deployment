@@ -144,8 +144,8 @@ python3 drpai.py --dry-run
 python3 drpai.py
 ```
 
-Results land in `reports/<run_name>/`, with a cross-run comparison at
-`reports/summary.md`.
+Results land in `reports/<run_name>/detection/` and `reports/<run_name>/evaluation/`, with
+a cross-run comparison at `reports/summary.md`.
 
 Selecting less than everything:
 
