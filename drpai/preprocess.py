@@ -11,6 +11,16 @@ from .utils import TransformParams
 
 @dataclass(frozen=True)
 class LetterboxResult:
+    """Output of `letterbox_resize`, including the geometry to invert it.
+
+    Attributes:
+        image: The resized and padded image at the target size.
+        scale: Isotropic factor applied to the source image.
+        left: Padding added on the left, in target pixels.
+        top: Padding added on the top, in target pixels.
+        new_size: Size of the resized content before padding, as (height, width).
+    """
+
     image: np.ndarray
     scale: float
     left: int
@@ -19,12 +29,43 @@ class LetterboxResult:
 
 
 def ensure_numpy_array(input_data: object, *, name: str = "input_data") -> np.ndarray:
+    """Assert that the input is a numpy array and return it unchanged.
+
+    Models should call this at the top of `preprocess`. The board runner invokes
+    `preprocess` directly rather than through `BaseModel.run`, so the base
+    class's own input validation never fires in the orchestrated flow.
+
+    Args:
+        input_data: Value to check.
+        name: Name used in the error message.
+
+    Returns:
+        The same object, typed as `np.ndarray`.
+
+    Raises:
+        TypeError: If `input_data` is not a numpy array.
+    """
     if not isinstance(input_data, np.ndarray):
         raise TypeError(f"{name} must be a numpy.ndarray")
     return input_data
 
 
 def infer_hw(data: np.ndarray) -> tuple[int, int]:
+    """Infer the height and width of an image tensor of unknown layout.
+
+    Handles HW, HWC, CHW, NHWC and NCHW by treating a trailing extent of 1 or 3
+    as a channel axis. A 3-channel image whose spatial size is also 3 would be
+    ambiguous, but that does not occur in practice.
+
+    Args:
+        data: Image tensor with 2, 3 or 4 dimensions.
+
+    Returns:
+        Tuple of `(height, width)`.
+
+    Raises:
+        ValueError: If the array has an unsupported number of dimensions.
+    """
     if data.ndim == 2:
         return data.shape[0], data.shape[1]
     if data.ndim == 3:
@@ -39,6 +80,15 @@ def infer_hw(data: np.ndarray) -> tuple[int, int]:
 
 
 def validate_input_size(data: np.ndarray, input_size: Optional[Tuple[int, int]]) -> None:
+    """Check that a tensor's spatial size matches the model's input size.
+
+    Args:
+        data: Image tensor in any supported layout.
+        input_size: Expected size as (height, width). `None` skips the check.
+
+    Raises:
+        ValueError: If the inferred size differs from `input_size`.
+    """
     if input_size is None:
         return
     target_h, target_w = input_size
@@ -48,6 +98,24 @@ def validate_input_size(data: np.ndarray, input_size: Optional[Tuple[int, int]])
 
 
 def letterbox_resize(input_data: np.ndarray, target_size: Tuple[int, int], *, pad_value: float = 114.0) -> LetterboxResult:
+    """Resize an image to the target size preserving aspect ratio, then pad.
+
+    The content is scaled by a single factor and centered, with the remaining
+    border filled with `pad_value`. Because the scale is isotropic, the result
+    can be inverted through `TransformParams` — see `build_letterbox_transform`.
+    This is the usual choice for detection models, which are trained this way.
+
+    Args:
+        input_data: Source image, HW or HWC.
+        target_size: Output size as (height, width).
+        pad_value: Fill value for the border. 114 is the YOLO convention.
+
+    Returns:
+        A `LetterboxResult` holding the padded image plus the scale and offsets
+        needed to map coordinates back. Padding is skipped when the aspect ratio
+        already matches, and the resize is skipped when the size already
+        matches.
+    """
     target_h, target_w = target_size
     orig_h, orig_w = input_data.shape[0], input_data.shape[1]
 
@@ -92,7 +160,31 @@ def format_image_for_model(
     input_color_space: str = "rgb",
     model_color_space: str = "rgb",
 ) -> np.ndarray:
-    """Convert an HWC image to the model tensor layout with fewer temporaries."""
+    """Convert an HWC image to the model tensor layout with fewer temporaries.
+
+    Combines colour-space swap, float32 cast, scaling, CHW transpose and batch
+    dimension into a single pass, writing directly into one preallocated output
+    buffer on the common HWC-to-CHW path. Prefer this over a hand-rolled
+    `astype`/`transpose`/multiply chain: preprocessing runs inside the measured
+    latency window, where the intermediate copies show up.
+
+    Args:
+        image: Source image, HWC with 1 or 3 channels, or an already-CHW tensor.
+        scale: Multiplicative factor, e.g. `1.0 / 255.0` for a model compiled
+            with normalized input. `None` or `1.0` skips the multiply.
+        to_chw: Transpose to channel-first layout.
+        add_batch_dim: Prepend a batch axis of 1 to a 3-D result.
+        input_color_space: Channel order of `image`, `"rgb"` or `"bgr"`. Images
+            loaded by the board runner are RGB.
+        model_color_space: Channel order the compiled model expects. Channels
+            are reversed when it differs from `input_color_space`.
+
+    Returns:
+        A float32 tensor in the requested layout.
+
+    Raises:
+        ValueError: If either colour space is not `"rgb"` or `"bgr"`.
+    """
 
     src = str(input_color_space).strip().lower()
     dst = str(model_color_space).strip().lower()
@@ -132,6 +224,23 @@ def format_image_for_model(
 
 
 def direct_resize_if_needed(input_data: np.ndarray, input_size: Optional[Tuple[int, int]]) -> np.ndarray:
+    """Resize an image to the target size, ignoring aspect ratio.
+
+    A squash resize: x and y are scaled independently, so the result cannot be
+    inverted through `TransformParams`. Models using this must map coordinates
+    back themselves with separate x and y factors, as `hrnetv2` does. Use it
+    when the model was calibrated on squashed input.
+
+    Args:
+        input_data: Source image, HW or HWC.
+        input_size: Target size as (height, width). `None` returns the input
+            unchanged.
+
+    Returns:
+        The resized image, or the input unchanged when it is already the right
+        size, when `cv2` is unavailable, or when the layout is not a plain
+        2-D/3-D image.
+    """
     if input_size is None:
         return input_data
     if cv2 is None:
@@ -150,6 +259,22 @@ def direct_resize_if_needed(input_data: np.ndarray, input_size: Optional[Tuple[i
 
 
 def convert_to_chw_if_needed(data: np.ndarray, *, enabled: bool = True) -> np.ndarray:
+    """Transpose an image tensor to channel-first layout if it is not already.
+
+    Detects the current layout from which axis has extent 3, so calling it on an
+    already-CHW tensor is a no-op rather than a corruption.
+
+    Args:
+        data: Image tensor, 3-D (HWC or CHW) or 4-D (NHWC or NCHW).
+        enabled: When `False`, return the input untouched.
+
+    Returns:
+        The tensor in CHW or NCHW layout.
+
+    Raises:
+        ValueError: If the layout cannot be identified, e.g. a channel count
+            that is neither 3 nor in a recognizable position.
+    """
     if not enabled:
         return data
 
@@ -168,12 +293,38 @@ def convert_to_chw_if_needed(data: np.ndarray, *, enabled: bool = True) -> np.nd
 
 
 def add_batch_dim_if_needed(data: np.ndarray, *, enabled: bool = True) -> np.ndarray:
+    """Prepend a batch axis of 1 to a 3-D tensor.
+
+    Args:
+        data: Image tensor. Only a 3-D tensor is modified.
+        enabled: When `False`, return the input untouched.
+
+    Returns:
+        A 4-D tensor, or the input unchanged if it was not 3-D.
+    """
     if enabled and data.ndim == 3:
         return np.expand_dims(data, axis=0)
     return data
 
 
 def build_letterbox_transform(orig_w: int, orig_h: int, *, scale: float, left: int, top: int) -> TransformParams:
+    """Build the inverse-mapping parameters for a letterbox preprocess.
+
+    Call this in `preprocess` with the fields of the `LetterboxResult`, store the
+    return value on the model instance, and pass it to
+    `map_coordinates_to_original` in `postprocess`.
+
+    Args:
+        orig_w: Source image width in pixels.
+        orig_h: Source image height in pixels.
+        scale: Isotropic resize factor from `LetterboxResult.scale`.
+        left: Left padding from `LetterboxResult.left`.
+        top: Top padding from `LetterboxResult.top`.
+
+    Returns:
+        A `TransformParams` describing a whole-frame software letterbox, with the
+        ROI covering the full source image.
+    """
     return TransformParams(
         original_size=(float(orig_w), float(orig_h)),
         original_roi=(0.0, 0.0, float(orig_w), float(orig_h)),

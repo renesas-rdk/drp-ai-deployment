@@ -6,6 +6,18 @@ import numpy as np
 
 
 def sigmoid(values: np.ndarray, *, clip: Optional[float] = None) -> np.ndarray:
+    """Apply the logistic sigmoid element-wise.
+
+    Args:
+        values: Input array of any shape.
+        clip: Optional symmetric magnitude limit applied to the input before
+            exponentiation, e.g. `30.0` clips to [-30, 30]. Use it to avoid
+            `exp` overflow warnings on wide-range logits. `None` disables it.
+
+    Returns:
+        Float32 array of the same shape with values in (0, 1). An empty input
+        is returned as an empty float32 array.
+    """
     if values.size == 0:
         return values.astype(np.float32, copy=False)
     v = values.astype(np.float32, copy=False)
@@ -16,6 +28,19 @@ def sigmoid(values: np.ndarray, *, clip: Optional[float] = None) -> np.ndarray:
 
 
 def softmax(values: np.ndarray, axis: int = -1) -> np.ndarray:
+    """Apply a numerically stable softmax along one axis.
+
+    The maximum is subtracted before exponentiation, and a small epsilon is
+    added to the denominator, so the result is finite for any finite input.
+
+    Args:
+        values: Input array.
+        axis: Axis to normalize over. Defaults to the last axis.
+
+    Returns:
+        Float32 array of the same shape, summing to approximately 1 along
+        `axis`.
+    """
     v = values.astype(np.float32, copy=False)
     vmax = np.max(v, axis=axis, keepdims=True)
     e = np.exp(v - vmax)
@@ -23,6 +48,19 @@ def softmax(values: np.ndarray, axis: int = -1) -> np.ndarray:
 
 
 def probability_to_logit_threshold(threshold: float) -> float:
+    """Convert a probability threshold into the equivalent logit threshold.
+
+    Lets a caller threshold raw logits directly — cheaper than applying
+    `sigmoid` to every candidate first, since sigmoid is monotonic.
+
+    Args:
+        threshold: Probability in [0, 1].
+
+    Returns:
+        The logit `log(p / (1 - p))`. Saturates to -/+ the float32 maximum for
+        inputs at or beyond 0.0 and 1.0, so the comparison stays well defined
+        instead of producing infinity.
+    """
     th = float(threshold)
     if th <= 0.0:
         return -np.finfo(np.float32).max
@@ -39,12 +77,31 @@ def score_threshold_with_mode(
     auto_detect_score_domain: bool = True,
     sigmoid_clip: Optional[float] = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Shared thresholding used by YOLOv8/YOLOv8-OBB paths.
+    """Threshold candidate scores, handling probability and logit domains.
 
-    mode:
-      0 -> values are probabilities
-      1 -> values are logits, threshold in probability domain after sigmoid
-      2 -> auto/prob-logit hybrid handling
+    Shared thresholding used by the YOLOv8 and YOLOv8-OBB paths. Whether a
+    compiled model emits probabilities or raw logits depends on where the
+    activation ended up at compile time, which is why the domain is selectable
+    rather than assumed.
+
+    Args:
+        max_pred: Per-candidate score, shape (N,).
+        score_threshold: Cutoff in the *probability* domain for every mode.
+        mode: Score domain of `max_pred`.
+            0 -- values are probabilities, compared directly.
+            1 -- values are logits; sigmoid is applied, then compared.
+            2 -- auto: use the probability domain when `max_pred` lies within
+            [0, 1] (and `auto_detect_score_domain` is set), otherwise treat it
+            as logits and compare against the converted threshold.
+        auto_detect_score_domain: Enables the range check used by mode 2. When
+            `False`, mode 2 always takes the logit path.
+        sigmoid_clip: Passed to `sigmoid` to bound the input magnitude.
+
+    Returns:
+        Tuple of `(probabilities, keep_idx)`. `probabilities` is the full
+        length-N score array converted to the probability domain; `keep_idx`
+        holds the indices that exceed the threshold. Returning both means the
+        caller can index scores without re-running the conversion.
     """
 
     max_pred_f = max_pred.astype(np.float32, copy=False)
@@ -78,6 +135,21 @@ def score_threshold_with_mode(
 
 
 def nms_xyxy(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> list[int]:
+    """Run class-agnostic non-maximum suppression.
+
+    Every box competes with every other regardless of class. For multi-class
+    output use `batched_nms_xyxy`, which suppresses only within a class.
+
+    Args:
+        boxes: Candidate boxes, shape (N, 4) in xyxy format.
+        scores: Confidence per box, shape (N,).
+        iou_threshold: Boxes overlapping a kept box by more than this IoU are
+            discarded.
+
+    Returns:
+        Indices of the kept boxes, ordered by descending score. Empty for an
+        empty input.
+    """
     if boxes.shape[0] == 0:
         return []
     x1 = boxes[:, 0]
@@ -110,6 +182,23 @@ def nms_xyxy(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> lis
 
 
 def batched_nms_xyxy(boxes: np.ndarray, scores: np.ndarray, labels: np.ndarray, iou_threshold: float) -> list[int]:
+    """Run class-aware non-maximum suppression.
+
+    Suppression happens independently per class, so two overlapping boxes of
+    different classes both survive. This is the usual choice for multi-class
+    detectors.
+
+    Args:
+        boxes: Candidate boxes, shape (N, 4) in xyxy format.
+        scores: Confidence per box, shape (N,).
+        labels: Class ID per box, shape (N,). Defines the suppression groups.
+        iou_threshold: Boxes overlapping a kept box of the same class by more
+            than this IoU are discarded.
+
+    Returns:
+        Deduplicated indices of the kept boxes, sorted by descending score
+        across all classes. Empty for an empty input.
+    """
     if boxes.size == 0:
         return []
 
@@ -154,6 +243,17 @@ def batched_nms_xyxy(boxes: np.ndarray, scores: np.ndarray, labels: np.ndarray, 
 
 
 def clip_boxes_xyxy(boxes: np.ndarray, *, width: float, height: float) -> np.ndarray:
+    """Clamp boxes to the image bounds.
+
+    Args:
+        boxes: Boxes to clip, shape (N, 4) in xyxy format.
+        width: Image width in pixels.
+        height: Image height in pixels.
+
+    Returns:
+        A new float32 array with every coordinate clamped to [0, width - 1] or
+        [0, height - 1]. The input is not modified.
+    """
     out = boxes.astype(np.float32, copy=True)
     out[:, 0] = np.clip(out[:, 0], 0.0, max(0.0, float(width) - 1.0))
     out[:, 1] = np.clip(out[:, 1], 0.0, max(0.0, float(height) - 1.0))
@@ -169,6 +269,22 @@ def filter_boxes_min_size(
     *,
     min_size: float,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Drop boxes narrower or shorter than a minimum size.
+
+    Removes degenerate and sub-pixel boxes that survive decoding but cannot be
+    real detections.
+
+    Args:
+        boxes: Boxes to filter, shape (N, 4) in xyxy format.
+        scores: Confidence per box, shape (N,).
+        labels: Class ID per box, shape (N,).
+        min_size: Minimum width *and* height in pixels; a box must satisfy both.
+
+    Returns:
+        Tuple of `(boxes, scores, labels)` restricted to the surviving rows.
+        The inputs are returned unchanged when nothing is dropped, so the common
+        case costs no copy.
+    """
     if boxes.shape[0] == 0:
         return boxes, scores, labels
     widths = boxes[:, 2] - boxes[:, 0]
