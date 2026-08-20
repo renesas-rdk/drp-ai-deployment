@@ -50,7 +50,7 @@ def softmax(values: np.ndarray, axis: int = -1) -> np.ndarray:
 def probability_to_logit_threshold(threshold: float) -> float:
     """Convert a probability threshold into the equivalent logit threshold.
 
-    Lets a caller threshold raw logits directly — cheaper than applying
+    Lets a caller threshold raw logits directly, cheaper than applying
     `sigmoid` to every candidate first, since sigmoid is monotonic.
 
     Args:

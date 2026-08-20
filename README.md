@@ -4,7 +4,7 @@ Development and validation toolchain for AI models compiled to the Renesas RZ/V2
 accelerator. It answers two questions about a compiled model: **does it produce correct
 results**, and **is it fast and light enough for the target**.
 
-One command on the Host PC drives the whole flow — it ships code, model artifacts and
+One command on the Host PC drives the whole flow: it ships code, model artifacts and
 images to the board, runs inference there, pulls the results back, and scores and profiles
 them locally.
 
@@ -37,7 +37,7 @@ python3 drpai.py
 | --- | --- | --- |
 | OS | Ubuntu 24.04 LTS | Ubuntu 24.04 (embedded) |
 | Python | 3.12.3 | 3.12.3 |
-| Packages | none — standard library only | `mera`, `mera2_runtime`, `tvm` wheels from [DRP-AI TVM - How to install and run Python API](https://github.com/renesas-rz/rzv_drp-ai_tvm/tree/main/how-to/python); `opencv-python==4.10.0.84` |
+| Packages | none (standard library only) | `mera`, `mera2_runtime`, `tvm` wheels from [DRP-AI TVM - How to install and run Python API](https://github.com/renesas-rz/rzv_drp-ai_tvm/tree/main/how-to/python); `opencv-python==4.10.0.84` |
 | Tools | `ssh`, `rsync` | ssh server |
 
 The Host PC needs no third-party Python packages: the orchestrator, the evaluation metrics
@@ -53,7 +53,7 @@ git clone https://partnergitlab.renesas.solutions/sst1/industrial/ws078/ai/drp-a
 cd drp-ai-deployment
 ```
 
-Then create `settings.json` describing your board and models — see
+Then create `settings.json` describing your board and models; see
 [`docs/USAGE.md` §2](docs/USAGE.md#2-settings-file).
 
 ### RZ/V2H-RDK Board

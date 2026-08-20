@@ -102,7 +102,7 @@ def letterbox_resize(input_data: np.ndarray, target_size: Tuple[int, int], *, pa
 
     The content is scaled by a single factor and centered, with the remaining
     border filled with `pad_value`. Because the scale is isotropic, the result
-    can be inverted through `TransformParams` — see `build_letterbox_transform`.
+    can be inverted through `TransformParams`; see `build_letterbox_transform`.
     This is the usual choice for detection models, which are trained this way.
 
     Args:

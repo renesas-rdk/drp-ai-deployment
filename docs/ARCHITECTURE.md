@@ -1,10 +1,4 @@
-# DRP-AI Deployment — Technical Architecture
-
-**Version:** 1.0
-**Date:** 2026-08-03
-**Status:** Draft
-**Repository:** https://partnergitlab.renesas.solutions/sst1/industrial/ws078/ai/drp-ai-deployment.git
-**Branch:** `feat-support-evaluation-tools`
+# DRP-AI Deployment: Technical Architecture
 
 Diagrams are PlantUML. Render with the PlantUML VS Code extension, `plantuml *.puml`,
 or by pasting the code block into https://www.plantuml.com/plantuml.
@@ -13,7 +7,7 @@ or by pasting the code block into https://www.plantuml.com/plantuml.
 
 ## Table of Contents
 
-- [DRP-AI Deployment — Technical Architecture](#drp-ai-deployment--technical-architecture)
+- [DRP-AI Deployment: Technical Architecture](#drp-ai-deployment-technical-architecture)
   - [Table of Contents](#table-of-contents)
   - [1. Introduction](#1-introduction)
     - [System Capabilities](#system-capabilities)
@@ -55,16 +49,16 @@ runs.
 
 ### System Capabilities
 
-- **Detection mode** — run a compiled model over one or more images and return the
+- **Detection mode**: run a compiled model over one or more images and return the
   predictions, latency breakdown and rendered overlays.
-- **Evaluation mode** — run a model over a ground-truth dataset and report task-specific
+- **Evaluation mode**: run a model over a ground-truth dataset and report task-specific
   accuracy: precision/recall/F1, mean IoU and mAP for detection and OBB; EPE, NME and PCK
   for 2D keypoints.
-- **Profiling** — latency percentiles, effective FPS, worker and board CPU utilisation,
+- **Profiling**: latency percentiles, effective FPS, worker and board CPU utilisation,
   and worker and board memory including model-load cost.
-- **Multi-model sequencing** — any number of models defined in one settings file, executed
+- **Multi-model sequencing**: any number of models defined in one settings file, executed
   back to back, with a cross-run comparison table.
-- **Single command** — one entry point covers detection, evaluation and profiling.
+- **Single command**: one entry point covers detection, evaluation and profiling.
 
 ### Key Technical Decisions
 
@@ -99,7 +93,7 @@ running.
 | **RZ/V2H-RDK board** | Python 3.12. Runs `apps/board_runner/run_job.py` on demand over ssh. Requires the MERA and TVM vendor wheels. |
 | **DRP-AI IP / MERA runtime** | EdgeCortix MERA (`mera`, `mera2_runtime`) executing the TVM-compiled deployment on the DRP-AI accelerator. Reached through `drpai.runtime.DRPAIRuntime`. |
 | **Compiled model artifacts** | Per-model MERA deployment folders (e.g. `mp_handlandmark_fhd_crop`), produced off-line by the TVM toolchain and mirrored to the board by `rsync`. Compilation is out of scope for this tool. See [DRP-AI TVM](https://github.com/renesas-rz/rzv_drp-ai_tvm). |
-| **Ground-truth datasets** | `datasets_ground_truth/<name>/` — `dataset_meta.json`, `ground_truth.json` and `images/`. Host-side only; the board never sees ground truth. |
+| **Ground-truth datasets** | `datasets_ground_truth/<name>/`: `dataset_meta.json`, `ground_truth.json` and `images/`. Host-side only; the board never sees ground truth. |
 
 ### 2.2 System Architecture Diagram
 
@@ -183,7 +177,7 @@ The architecture diagram shows:
 
 The host reaches the board with two standard tools:
 
-- **`rsync`** for bulk transfer — repository code, the compiled model folder, and input
+- **`rsync`** for bulk transfer: repository code, the compiled model folder, and input
   images.
 - **`ssh`** for a single non-interactive command invocation per run.
 
@@ -206,7 +200,7 @@ The transport rests on these properties:
 
 | Device | Address | Assignment | Rationale |
 | --- | --- | --- | --- |
-| Host PC | any | — | Initiates all traffic; needs no fixed address. |
+| Host PC | any | - | Initiates all traffic; needs no fixed address. |
 | RZ/V2H-RDK board | `board.host` in `settings.json` | Static or DNS name | The host must address the board explicitly. |
 
 Remote layout under `board.workspace` (required in `settings.json`):
@@ -236,7 +230,7 @@ Three modes, in precedence order:
 | --- | --- | --- |
 | `board.ssh_key` | Path to a private key, passed to `ssh -i` and `rsync -e`. | Recommended. Works natively with both tools. |
 | `board.password_env` | Name of an environment variable holding the password. Requires `sshpass`. | The variable name is stored, never the password. Neither `ssh` nor `rsync` accepts a password on stdin. |
-| neither | Plain `ssh` — agent, default key, or a passwordless account. | Default for boards already configured for key-based login. |
+| neither | Plain `ssh`: agent, default key, or a passwordless account. | Default for boards already configured for key-based login. |
 
 A literal password field is intentionally not part of the schema: a settings file lives in
 a git repository, and a credential committed once tends to outlive the reason it was added.
@@ -323,7 +317,7 @@ detection mode; step 7 is additionally skipped when `profiling` is `false`.
 With `--keep-going`, a failing run is recorded and the loop continues to the next; the
 process exits 5 if any run failed.
 
-**Preflight checks (step 2)** — all before any board contact, because a multi-model
+**Preflight checks (step 2)**: all before any board contact, because a multi-model
 sequence is long enough that failing on the fourth run for a typo is expensive:
 
 - `run.name` is a single path component. The profiling tool rejects names containing a
@@ -346,7 +340,7 @@ Every effective value is resolved from four sources, highest precedence first:
 | 3 | `defaults` | Shared across all runs. Prevents the same thresholds being restated per model, where they drift. |
 | 4 | Tool built-in | The dataclass and `argparse` defaults in `evaluation/` and `profiling/`. |
 
-The resolved values — not the source file — are written to `reports/<run>/<mode>/run_meta.json`,
+The resolved values (not the source file) are written to `reports/<run>/<mode>/run_meta.json`,
 so a report always records the settings that actually produced it.
 
 ---
@@ -578,7 +572,7 @@ MediaPipeHandLandmarkModel ..> Keypoints
 
 *Figure 5. `drpai` shared library*
 
-Each model owns two dataclass configs — a preprocess config and a postprocess config —
+Each model owns two dataclass configs (a preprocess config and a postprocess config)
 whose fields are the override surface exposed through `models_config.yaml`. An override key
 that does not exist on the dataclass is rejected at load time with the valid key list, so a
 typo fails loudly rather than being silently ignored.
@@ -611,7 +605,7 @@ the host.
 
 | Code | Meaning | Typical cause |
 | --- | --- | --- |
-| `0` | Success | — |
+| `0` | Success | - |
 | `1` | Configuration or usage error | Malformed `settings.json`, unknown `model_key`, missing dataset, invalid run name, mutually exclusive flags. Raised before any board contact. |
 | `2` | Sync or ssh failure | Board unreachable, authentication rejected, `workspace` not writable, `rsync` error. |
 | `3` | Board-side job failure | Model load failed, MERA error, image decode failure, non-zero exit from `run_job.py`. |

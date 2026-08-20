@@ -1,8 +1,4 @@
-# DRP-AI Deployment — Data Contracts
-
-**Version:** 1.0
-**Date:** 2026-08-03
-**Status:** Draft
+# DRP-AI Deployment: Data Contracts
 
 This document defines every file format exchanged between components: ground-truth
 datasets authored on the Host PC, the job manifest sent to the board, the prediction set
@@ -12,7 +8,7 @@ returned by the board, and the metric definitions applied to it.
 
 ## Table of Contents
 
-- [DRP-AI Deployment — Data Contracts](#drp-ai-deployment--data-contracts)
+- [DRP-AI Deployment: Data Contracts](#drp-ai-deployment-data-contracts)
   - [Table of Contents](#table-of-contents)
   - [1. Contract Overview](#1-contract-overview)
   - [2. Ground-Truth Dataset](#2-ground-truth-dataset)
@@ -96,7 +92,7 @@ Each `samples` entry:
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `sample_id` | string | Primary key for matching. **Must equal the image filename stem** — see §5.1. |
+| `sample_id` | string | Primary key for matching. **Must equal the image filename stem**; see §5.1. |
 | `image.path` | string | Path relative to the dataset folder, e.g. `images/IMG_00000002.jpg`. |
 | `image.width`, `image.height` | int | Pixel dimensions. Used as the NME normalization fallback. |
 | `objects` | list | Annotations, format per task (§2.4). At least one required. |
@@ -104,9 +100,9 @@ Each `samples` entry:
 ### 2.4 Object Formats by Task
 
 All three share `object_id` (int), `class_id` (int) and `class_name` (string), and none
-carries a confidence score — only predictions have scores.
+carries a confidence score: only predictions have scores.
 
-**`keypoint_2d`** — HRNetV2, MediaPipe
+**`keypoint_2d`**: HRNetV2, MediaPipe
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -123,14 +119,14 @@ ring_mcp,   ring_pip,   ring_dip,   ring_tip,
 pinky_mcp,  pinky_pip,  pinky_dip,  pinky_tip
 ```
 
-**`detection`** — YOLOX, YOLOv8 Detect
+**`detection`**: YOLOX, YOLOv8 Detect
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `bbox_xyxy_abs` | `[x1, y1, x2, y2]` float | Primary form used by the evaluator. |
 | `bbox_xywh_abs` | `[x, y, w, h]` float | Equivalent form: `x = x1`, `y = y1`, `w = x2 − x1`, `h = y2 − y1`. |
 
-**`obb_detection`** — YOLOv8 OBB
+**`obb_detection`**: YOLOv8 OBB
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -164,7 +160,7 @@ conclusive until the datasets grow.
 
 ## 3. Job Manifest
 
-`job.json` — schema `drpai_job_v1`. Written by `cli/job.py` into the remote work directory
+`job.json`: schema `drpai_job_v1`. Written by `cli/job.py` into the remote work directory
 and read by `apps/board_runner/run_job.py`. Machine-generated; not hand-edited.
 
 ```jsonc
@@ -214,7 +210,7 @@ unchanged rather than reporting where the image sat on its own filesystem.
 
 ## 4. Prediction Set
 
-`embedded_prediction_set.json` — schema `drpai_embedded_prediction`. The join point
+`embedded_prediction_set.json`: schema `drpai_embedded_prediction`. The join point
 between the board and the host: written by the board, consumed by both the evaluation and
 the profiling tools.
 
@@ -300,7 +296,7 @@ Task-to-result-type mapping:
 
 All arrays within a payload must be the same length. `Keypoints.scores` may be `null`, a
 flat list, or a nested per-instance list. Coordinates are absolute pixels in original image
-space — postprocessing maps them back from model input space before serialisation.
+space; postprocessing maps them back from model input space before serialisation.
 
 ### 4.4 Profiling Object
 
@@ -431,14 +427,14 @@ Instances are paired by nearest mean keypoint distance.
 | `mean_epe_px` | Mean Euclidean distance between predicted and ground-truth keypoints, in pixels. | lower |
 | `mean_nme` | EPE normalized by object size, making it scale-independent. | lower |
 | `pck` | Fraction of keypoints whose normalized error is strictly below `pck_thres`. | higher |
-| `norm_mode` | Which normalizer was used: `gt_bbox_diagonal`, `image_diagonal`, or `mixed`. | — |
+| `norm_mode` | Which normalizer was used: `gt_bbox_diagonal`, `image_diagonal`, or `mixed`. | - |
 | `per_keypoint_error_px` | Mean pixel error per keypoint index, exposing which landmarks are weak. | lower |
 
 The normalizer is the diagonal of the ground-truth keypoint extent. When that collapses to
 zero it falls back to the image diagonal and records a warning; `norm_mode` reports which
 applied, so two runs are only directly comparable when it matches.
 
-`pck_thres` is therefore a fraction of hand size, not a pixel count — at 224×224 with a
+`pck_thres` is therefore a fraction of hand size, not a pixel count: at 224×224 with a
 hand spanning roughly 150 px diagonally, `0.05` is about 7.5 px.
 
 ### 5.4 Threshold Applicability
@@ -513,7 +509,7 @@ YOLO box and keypoint inputs are read as normalized coordinates and scaled to ab
 pixels. YOLO OBB corners are scaled when normalized and left as-is when already absolute.
 COCO derives class names from `categories`; Pascal VOC derives them from XML object names.
 
-`--random-images` samples from annotated images only — empty label files and images with no
+`--random-images` samples from annotated images only; empty label files and images with no
 usable annotations are excluded, because every ground-truth sample must contain at least
 one object. Selection is random per run; output samples are sorted by `sample_id` so the
 generated JSON is easy to inspect.

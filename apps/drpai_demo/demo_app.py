@@ -2,7 +2,7 @@
 
 This demo assumes the EdgeCortix `mera` Python package is available and that
 MERA deployments exist at the provided paths. It intentionally does not fall
-back to any fake runtime — failures to import or initialise MERA will surface
+back to any fake runtime; failures to import or initialise MERA will surface
 as errors so they can be caught during packaging/deployment for embedded use.
 """
 

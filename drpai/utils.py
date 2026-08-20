@@ -66,7 +66,7 @@ def map_coordinates_to_original(x: np.ndarray, y: np.ndarray, params: TransformP
         x: X coordinates in model input space, any shape.
         y: Y coordinates in model input space, matching `x`.
         params: Geometry recorded during preprocessing. A squash resize cannot
-            be expressed here — see `TransformParams`.
+            be expressed here; see `TransformParams`.
 
     Returns:
         Tuple of `(x, y)` float32 arrays in original image pixels, clipped to

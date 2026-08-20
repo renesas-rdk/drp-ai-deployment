@@ -1,8 +1,4 @@
-# DRP-AI Deployment — Usage
-
-**Version:** 1.0
-**Date:** 2026-08-03
-**Status:** Draft
+# DRP-AI Deployment: Usage
 
 How to configure and run `drpai.py`: the settings file, the command line, worked examples
 per model, what lands in a report directory, and what to check when something fails.
@@ -11,7 +7,7 @@ per model, what lands in a report directory, and what to check when something fa
 
 ## Table of Contents
 
-- [DRP-AI Deployment — Usage](#drp-ai-deployment--usage)
+- [DRP-AI Deployment: Usage](#drp-ai-deployment-usage)
   - [Table of Contents](#table-of-contents)
   - [1. Quick Start](#1-quick-start)
   - [2. Settings File](#2-settings-file)
@@ -121,9 +117,9 @@ Host-side relative paths resolve against the settings file's directory.
 
 | Key | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `host` | string | yes | — | Board hostname or IP. |
-| `user` | string | yes | — | SSH login user. |
-| `workspace` | string | yes | — | Absolute board-side directory holding the mirrored repository, model folders and the tool's work directory. |
+| `host` | string | yes | - | Board hostname or IP. |
+| `user` | string | yes | - | SSH login user. |
+| `workspace` | string | yes | - | Absolute board-side directory holding the mirrored repository, model folders and the tool's work directory. |
 | `venv` | string | no | none | Absolute path to a Python virtual environment, activated before each remote command. Without it the board's system `python3` is used. |
 | `ssh_key` | string | no | none | Private key path, passed to `ssh -i` and `rsync -e`. |
 | `password_env` | string | no | none | **Name** of an environment variable holding the ssh password. Requires `sshpass`. |
@@ -132,7 +128,7 @@ Omit both `ssh_key` and `password_env` for a board that already accepts key-base
 passwordless login.
 
 On Ubuntu 24.04 the board's system Python is protected under PEP 668, so the MERA and TVM
-wheels normally live in a virtual environment — set `venv` in nearly all cases. A
+wheels normally live in a virtual environment: set `venv` in nearly all cases. A
 non-interactive ssh session does not read `~/.bashrc`, so `pyenv` shims are not on `PATH`
 and the environment cannot be discovered automatically.
 
@@ -169,7 +165,7 @@ An ordered list. Every entry runs in sequence unless `--run` narrows the selecti
 
 | Key | Type | Required | Description |
 | --- | --- | --- | --- |
-| `name` | string | yes | Report directory name. Must be a single path component — no `/`, no `.`, no `..`. |
+| `name` | string | yes | Report directory name. Must be a single path component: no `/`, no `.`, no `..`. |
 | `model` | string | yes | `hrnetv2`, `mediapipe`, `yolov8_detect`, `yolov8_obb`, or `yolox`. |
 | `model_path` | string | yes | Host-side path to the compiled MERA deployment folder. Mirrored to `<workspace>/<basename>/`. |
 | `model_key` | string | no | Key in `models_config.yaml` supplying the label map and tuning overrides. |
@@ -302,7 +298,7 @@ python3 drpai.py --dry-run --verbose
 Each block is a `runs` entry. Add it to `settings.json` and select it with
 `--run <name>`.
 
-**MediaPipe hand landmarks** — `keypoint_2d`
+**MediaPipe hand landmarks**: `keypoint_2d`
 
 ```jsonc
 {
@@ -314,7 +310,7 @@ Each block is a `runs` entry. Add it to `settings.json` and select it with
 }
 ```
 
-**HRNetV2 hand keypoints** — `keypoint_2d`
+**HRNetV2 hand keypoints**: `keypoint_2d`
 
 ```jsonc
 {
@@ -325,7 +321,7 @@ Each block is a `runs` entry. Add it to `settings.json` and select it with
 }
 ```
 
-**YOLOX hand detection** — `detection`, tuned via `model_key`
+**YOLOX hand detection**: `detection`, tuned via `model_key`
 
 ```jsonc
 {
@@ -337,7 +333,7 @@ Each block is a `runs` entry. Add it to `settings.json` and select it with
 }
 ```
 
-**YOLOv8 rock-paper-scissors** — `detection`, three classes
+**YOLOv8 rock-paper-scissors**: `detection`, three classes
 
 ```jsonc
 {
@@ -349,7 +345,7 @@ Each block is a `runs` entry. Add it to `settings.json` and select it with
 }
 ```
 
-**YOLOv8 OBB soft objects** — `obb_detection`
+**YOLOv8 OBB soft objects**: `obb_detection`
 
 ```jsonc
 {
@@ -394,7 +390,7 @@ reports/
 Terminal output shows the evaluation and profiling tables as they are produced; the
 Markdown files hold the same content.
 
-`profiling_visualization.html` is self-contained inline CSS and SVG — no web server, no
+`profiling_visualization.html` is self-contained inline CSS and SVG: no web server, no
 JavaScript runtime, no network access.
 
 Report contents are defined in [`CONTRACTS.md`](CONTRACTS.md): the prediction set in §4,
@@ -445,7 +441,7 @@ the higher value wins. Keep them aligned, or a change to one will appear to do n
 | Exit 3, worker exited during model load | Model path wrong on the board, or the deployment does not match the runtime. | Check `board_stderr.log`; confirm the model folder mirrored correctly. |
 | Exit 4, "Cannot match prediction image to GT sample" | An image filename stem does not equal its `sample_id`. | Rename the image or the sample. Matching depends on this. |
 | Empty detection results | Model-side `score_threshold` is higher than expected. | Compare it with `conf_thres`; the higher one wins. |
-| Changing `iou_thres` does not move mAP | By design — mAP@0.50 is fixed at 0.50 and mAP@0.50:0.95 sweeps its own ladder. | Read precision, recall, F1 and mean IoU instead. |
+| Changing `iou_thres` does not move mAP | By design: mAP@0.50 is fixed at 0.50 and mAP@0.50:0.95 sweeps its own ladder. | Read precision, recall, F1 and mean IoU instead. |
 | Exit 4, "must leave at least one measured sample" | `warmup_samples` ≥ the number of images. | Lower it, or use a larger dataset. |
 | Profiling percentiles look implausible | Five-image datasets leave four measured samples after warmup; p95 is close to the maximum. | Treat percentiles as indicative until datasets grow. |
 
@@ -459,7 +455,7 @@ review the plan without contacting the board.
 `drpai.py` covers the normal flow. The underlying tools remain individually runnable for
 debugging.
 
-**Score an existing prediction set** — no board involved:
+**Score an existing prediction set**, no board involved:
 
 ```bash
 python3 evaluation/python_evaluation_tool.py \

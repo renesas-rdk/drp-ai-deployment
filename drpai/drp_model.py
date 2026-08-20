@@ -162,7 +162,7 @@ class BaseModel(AbstractBase):
         Subclasses should not override this. DRP-AI allocations outlive the
         Python objects that reference them, so a model that fails to release
         cleanly breaks the *next* model loaded in the same process rather than
-        itself — which makes the failure hard to attribute. Safe to call more
+        itself, which makes the failure hard to attribute. Safe to call more
         than once.
         """
         runtime = self.runtime
@@ -189,7 +189,7 @@ class BaseModel(AbstractBase):
 
         Called only from `run()`. Since the board runner invokes the three stages
         individually rather than through `run()`, this does not execute in the
-        orchestrated flow — validate inside your own `preprocess` as well.
+        orchestrated flow; validate inside your own `preprocess` as well.
 
         Args:
             input_data: Value to check.
@@ -247,7 +247,7 @@ class BaseModel(AbstractBase):
     def preprocess(self, input_data: np.ndarray) -> np.ndarray:
         """Convert a source image into the model's input tensor.
 
-        The default is identity, which will not match any real compiled model —
+        The default is identity, which will not match any real compiled model;
         subclasses are expected to override it. Input arrives as an HWC uint8
         RGB array at the image's original resolution.
 
@@ -325,14 +325,14 @@ class BaseModel(AbstractBase):
 
         The only method a subclass must implement. It has to return one of the
         `drpai.types` dataclasses, with coordinates already mapped to absolute
-        pixels in original image space — nothing downstream rescales them.
+        pixels in original image space; nothing downstream rescales them.
 
         Return a valid zero-length result rather than `None` when nothing is
         detected: `None` propagates as an exception and fails the whole job on
         one empty image.
 
         Args:
-            model_output: Raw output from `inference` — a single array for a
+            model_output: Raw output from `inference`: a single array for a
                 one-output model, a list of arrays otherwise.
 
         Returns:

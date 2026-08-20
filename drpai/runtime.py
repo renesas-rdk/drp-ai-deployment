@@ -103,7 +103,7 @@ class DRPAIRuntime:
                 or anything `np.asarray` accepts.
 
         Returns:
-            For a single-output model, the output array itself — **not** a
+            For a single-output model, the output array itself, **not** a
             one-element list. For a multi-output model, the list of output
             arrays. Callers must handle whichever their model produces.
 
