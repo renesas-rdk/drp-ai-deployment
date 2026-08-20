@@ -19,6 +19,7 @@ python3 drpai.py
 | [`docs/USAGE.md`](docs/USAGE.md) | `settings.json` reference, command-line reference, worked examples per model, output layout, troubleshooting. |
 | [`docs/CONTRACTS.md`](docs/CONTRACTS.md) | Ground-truth dataset formats, job manifest, prediction set, profiling schema, metric definitions, dataset preparation. |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Host/board split, component responsibilities, run lifecycle, measurement windows, exit codes. |
+| [`docs/ADDING_A_MODEL.md`](docs/ADDING_A_MODEL.md) | Adding a custom model, `drpai/` utility reference, registration, a worked example, and bring-up. |
 
 ## Supported Models
 

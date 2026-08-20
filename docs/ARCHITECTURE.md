@@ -585,6 +585,11 @@ typo fails loudly rather than being silently ignored.
 
 ### 6.2 Adding a New Model
 
+> For the full procedure (the `BaseModel` contract, the `preprocess` and `postprocess`
+> stage contracts, a reference for the shared utilities in `drpai/`, a worked example, and
+> the bring-up sequence), see [`ADDING_A_MODEL.md`](ADDING_A_MODEL.md). The steps below are
+> the summary.
+
 1. Implement a `BaseModel` subclass in `drpai/models/`, with a preprocess config dataclass
    and a postprocess config dataclass.
 2. Register it in `drpai/model_registry.py` under a short name.
@@ -652,7 +657,8 @@ drp-ai-deployment/
 └── docs/
     ├── ARCHITECTURE.md               this document
     ├── USAGE.md
-    └── CONTRACTS.md
+    ├── CONTRACTS.md
+    └── ADDING_A_MODEL.md             adding a custom model
 ```
 
 Generated output is written to the report directory selected by `--reports-dir`; its
@@ -667,3 +673,4 @@ contents are described in [`USAGE.md`](USAGE.md#5-output).
 | [`../README.md`](../README.md) | What the project is, environment setup for host and board, quick start. |
 | [`USAGE.md`](USAGE.md) | `settings.json` reference, CLI reference, worked examples per model, output layout, troubleshooting. |
 | [`CONTRACTS.md`](CONTRACTS.md) | Dataset formats per task, `job.json`, `embedded_prediction_set.json`, the profiling schema, metric definitions, and dataset preparation. |
+| [`ADDING_A_MODEL.md`](ADDING_A_MODEL.md) | Adding a custom model: the `BaseModel` contract, the `preprocess` and `postprocess` stage contracts, the `drpai/` utility reference, registration, a worked example, and bring-up. |
