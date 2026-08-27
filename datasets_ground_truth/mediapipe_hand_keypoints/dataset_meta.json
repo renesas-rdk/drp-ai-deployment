@@ -1,0 +1,16 @@
+{
+  "dataset_name": "mediapipe_hand_keypoints",
+  "schema_version": "drpai_ground_truth_v1",
+  "target_model": {
+    "model_name": "mediapipe",
+    "model_artifact": "mp_handlandmark_fhd_crop"
+  },
+  "task": "keypoint_2d",
+  "coordinate_format": "absolute_pixel",
+  "image_count": 5,
+  "object_count": 5,
+  "class_names": [
+    "hand"
+  ],
+  "notes": []
+}

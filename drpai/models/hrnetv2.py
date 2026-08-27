@@ -1,0 +1,277 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Optional, Tuple
+
+import numpy as np
+
+from ..drp_model import BaseModel
+from ..types import Keypoints
+from ..debug import log_tensor_debug
+from ..preprocess import (
+    add_batch_dim_if_needed,
+    convert_to_chw_if_needed,
+    direct_resize_if_needed,
+    infer_hw,
+    validate_input_size,
+)
+
+
+@dataclass
+class HRNetV2PreprocessConfig:
+    input_size: Optional[Tuple[int, int]] = (256, 256)
+    input_color_space: str = "rgb"
+    model_color_space: str = "rgb"
+    to_chw: bool = True
+    add_batch_dim: bool = True
+    scale: float = 1.0 / 255.0
+
+
+@dataclass
+class HRNetV2PostprocessConfig:
+    score_threshold: float = 0.0
+
+
+class HRNetV2Model(BaseModel):
+    """Single-class HRNetV2 model encapsulating preprocess/postprocess logic."""
+
+    def __init__(
+        self,
+        *,
+        runtime: Optional[Any] = None,
+        config: Optional[HRNetV2PreprocessConfig] = None,
+        post_config: Optional[HRNetV2PostprocessConfig] = None,
+        model_metadata: Optional[dict[str, Any]] = None,
+    ) -> None:
+        self.config = config or HRNetV2PreprocessConfig()
+        self.post_config = post_config or HRNetV2PostprocessConfig()
+        self._orig_size: Optional[Tuple[int, int]] = None  # (h, w)
+        super().__init__(preprocessor=None, postprocessor=None, runtime=runtime, model_metadata=model_metadata)
+
+    def preprocess(self, input_data: Any) -> np.ndarray:
+        if not isinstance(input_data, np.ndarray):
+            raise TypeError("input_data must be a numpy.ndarray")
+        src_h, src_w = infer_hw(input_data)
+        self._orig_size = (int(src_h), int(src_w))
+
+        data = self._resize_if_needed(input_data)
+        self._validate_size(data)
+
+        data = data.astype(np.float32, copy=False)
+
+        data = self._convert_color_space(
+            data,
+            input_color_space=self.config.input_color_space,
+            model_color_space=self.config.model_color_space,
+        )
+
+        if self.config.scale is not None:
+            data = data * float(self.config.scale)
+
+        data = convert_to_chw_if_needed(data, enabled=bool(self.config.to_chw))
+        data = add_batch_dim_if_needed(data, enabled=bool(self.config.add_batch_dim))
+        return data
+
+    def postprocess(self, model_output: Any) -> Keypoints:
+        keypoints, scores = self._extract_keypoints(model_output)
+        if self._orig_size is not None and self.config.input_size is not None and keypoints.size:
+            in_h, in_w = self.config.input_size
+            orig_h, orig_w = self._orig_size
+            sx = float(orig_w) / float(in_w)
+            sy = float(orig_h) / float(in_h)
+            keypoints = keypoints.copy()
+            keypoints[..., 0] = np.clip(keypoints[..., 0] * sx, 0.0, max(0.0, float(orig_w - 1)))
+            keypoints[..., 1] = np.clip(keypoints[..., 1] * sy, 0.0, max(0.0, float(orig_h - 1)))
+        return Keypoints(keypoints=keypoints, scores=scores)
+
+    def _resize_if_needed(self, data: np.ndarray) -> np.ndarray:
+        # Keypoint models use direct resize (no letterbox) so postprocess can
+        # map by simple x/y scale back to original image.
+        return direct_resize_if_needed(data, self.config.input_size)
+
+    def _validate_size(self, data: np.ndarray) -> None:
+        try:
+            validate_input_size(data, self.config.input_size)
+        except ValueError as e:
+            raise ValueError(
+                f"{e}. "
+                "Provide pre-resized input or override the preprocessor."
+            )
+
+    def _extract_keypoints(self, model_output: Any) -> tuple[np.ndarray, Optional[np.ndarray]]:
+        # Accept common container wrappers
+        if isinstance(model_output, dict):
+            keypoints = np.asarray(model_output.get("keypoints"))
+            scores = model_output.get("scores")
+            scores_arr = np.asarray(scores) if scores is not None else None
+            return keypoints, scores_arr
+
+        if isinstance(model_output, (list, tuple)):
+            if len(model_output) == 0:
+                raise ValueError("HRNetV2 postprocess received empty output list/tuple")
+            # Prefer the first output if runtime returned multiple tensors
+            model_output = model_output[0]
+
+        data = np.asarray(model_output)
+
+        # Already-provided coordinates: (K,2/3) -> (1,K,2) or (N,K,2/3)
+        if data.ndim == 2 and data.shape[1] in (2, 3):
+            keypoints = data[:, :2]
+            scores = data[:, 2] if data.shape[1] == 3 else None
+            return keypoints[None, ...], scores[None, ...] if scores is not None else None
+        if data.ndim == 3 and data.shape[2] in (2, 3):
+            keypoints = data[..., :2]
+            scores = data[..., 2] if data.shape[2] == 3 else None
+            return keypoints, scores
+
+        # Heatmap-like outputs: try to decode (K,H,W), (H,W,K), (N,K,H,W), (N,H,W,K)
+        if data.ndim in (3, 4):
+            keypoints, scores = self._heatmap_to_keypoints(data)
+            return keypoints, scores
+
+        raise ValueError(
+            f"HRNetV2 postprocess expects shape (K,2/3) or (N,K,2/3) or dict/heatmap-like; got array shape {getattr(data, 'shape', None)}, dtype {getattr(data, 'dtype', None)}"
+        )
+
+    def _heatmap_to_keypoints(self, heatmaps: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Convert heatmap tensor(s) to keypoint coordinates and scores.
+
+        Supports (K,H,W), (H,W,K), (N,K,H,W) and (N,H,W,K). Returns keypoints as
+        `(N,K,2)` and scores as `(N,K)` (N==1 for non-batched inputs).
+        """
+        arr = np.asarray(heatmaps)
+        log_tensor_debug("heatmap_tensor", arr, model="hrnetv2", task="keypoints", max_elements=16)
+        if arr.ndim == 3:
+            # Prefer layout by shape heuristic when unambiguous:
+            # (K,H,W) usually has H==W and K!=H.
+            if arr.shape[1] == arr.shape[2] and arr.shape[0] != arr.shape[1]:
+                return self._heatmap_flat_to_coords(arr)
+            # (H,W,K) usually has H==W and K!=H.
+            if arr.shape[0] == arr.shape[1] and arr.shape[2] != arr.shape[0]:
+                return self._heatmap_flat_to_coords(np.transpose(arr, (2, 0, 1)))
+
+            # Try (K,H,W)
+            try:
+                coords1, scores1 = self._heatmap_flat_to_coords(arr)
+            except Exception:
+                coords1, scores1 = None, None
+
+            # Try (H,W,K) -> transpose to (K,H,W)
+            try:
+                trans = np.transpose(arr, (2, 0, 1))
+                coords2, scores2 = self._heatmap_flat_to_coords(trans)
+            except Exception:
+                coords2, scores2 = None, None
+
+            # Choose the candidate with higher total confidence when available
+            sum1 = float(np.nansum(scores1)) if scores1 is not None else -np.inf
+            sum2 = float(np.nansum(scores2)) if scores2 is not None else -np.inf
+            if sum2 > sum1:
+                return coords2, scores2
+            if sum1 > -np.inf:
+                return coords1, scores1
+            raise ValueError("Unable to interpret 3D output as heatmaps or keypoints")
+
+        if arr.ndim == 4:
+            # Prefer layout by shape heuristic when unambiguous:
+            # (N,K,H,W) usually has H==W and K!=H.
+            if arr.shape[2] == arr.shape[3] and arr.shape[1] != arr.shape[2]:
+                return self._heatmap_batch_flat_to_coords(arr)
+            # (N,H,W,K) usually has H==W and K!=H.
+            if arr.shape[1] == arr.shape[2] and arr.shape[3] != arr.shape[1]:
+                return self._heatmap_batch_flat_to_coords(np.transpose(arr, (0, 3, 1, 2)))
+
+            # Try (N,K,H,W)
+            try:
+                coords1, scores1 = self._heatmap_batch_flat_to_coords(arr)
+            except Exception:
+                coords1, scores1 = None, None
+
+            # Try (N,H,W,K) -> transpose to (N,K,H,W)
+            try:
+                trans = np.transpose(arr, (0, 3, 1, 2))
+                coords2, scores2 = self._heatmap_batch_flat_to_coords(trans)
+            except Exception:
+                coords2, scores2 = None, None
+
+            sum1 = float(np.nansum(scores1)) if scores1 is not None else -np.inf
+            sum2 = float(np.nansum(scores2)) if scores2 is not None else -np.inf
+            if sum2 > sum1:
+                return coords2, scores2
+            if sum1 > -np.inf:
+                return coords1, scores1
+            raise ValueError("Unable to interpret 4D output as heatmaps or keypoints")
+
+        raise ValueError("Heatmap conversion expects a 3D or 4D tensor")
+
+    def _heatmap_flat_to_coords(self, hm: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Convert (K,H,W) heatmaps to (1,K,2) coords and (1,K) scores.
+
+        Uses hard argmax per keypoint channel. This is more stable for sparse
+        quantized heatmaps than spatial soft-argmax, which can collapse
+        coordinates toward the heatmap center when activations are near-uniform.
+        """
+        if hm.ndim != 3:
+            raise ValueError("Expected 3D heatmap (K,H,W)")
+        K, H, W = hm.shape
+        flat = hm.reshape(K, -1).astype(np.float32)
+        idx = np.argmax(flat, axis=1).astype(np.int64)
+        scores = flat[np.arange(K), idx].astype(np.float32)
+        xs = (idx % W).astype(np.float32)
+        ys = (idx // W).astype(np.float32)
+        coords = np.stack([xs, ys], axis=1).astype(np.float32)
+
+        # Add +/-0.25 sub-pixel refinement using local gradients.
+        for k in range(K):
+            x = int(xs[k])
+            y = int(ys[k])
+            if 0 < x < (W - 1) and 0 < y < (H - 1):
+                diff_x = float(hm[k, y, x + 1] - hm[k, y, x - 1])
+                diff_y = float(hm[k, y + 1, x] - hm[k, y - 1, x])
+                coords[k, 0] += 0.25 if diff_x > 0.0 else -0.25
+                coords[k, 1] += 0.25 if diff_y > 0.0 else -0.25
+
+        # Map heatmap coordinates to model-input pixel space.
+        if self.config.input_size is not None:
+            in_h, in_w = self.config.input_size
+            sx = float(in_w) / float(W)
+            sy = float(in_h) / float(H)
+            coords[:, 0] *= sx
+            coords[:, 1] *= sy
+
+        return coords[None, ...], scores[None, ...]
+
+    def _heatmap_batch_flat_to_coords(self, hm: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Convert (N,K,H,W) heatmaps to (N,K,2) coords and (N,K) scores."""
+        if hm.ndim != 4:
+            raise ValueError("Expected 4D heatmap (N,K,H,W)")
+        N, K, H, W = hm.shape
+        flat = hm.reshape(N, K, -1).astype(np.float32)
+        idx = np.argmax(flat, axis=2).astype(np.int64)
+        n_idx = np.arange(N)[:, None]
+        k_idx = np.arange(K)[None, :]
+        scores = flat[n_idx, k_idx, idx].astype(np.float32)
+        xs = (idx % W).astype(np.float32)
+        ys = (idx // W).astype(np.float32)
+        coords = np.stack([xs, ys], axis=2).astype(np.float32)
+
+        # Add +/-0.25 sub-pixel refinement using local gradients.
+        for n in range(N):
+            for k in range(K):
+                x = int(xs[n, k])
+                y = int(ys[n, k])
+                if 0 < x < (W - 1) and 0 < y < (H - 1):
+                    diff_x = float(hm[n, k, y, x + 1] - hm[n, k, y, x - 1])
+                    diff_y = float(hm[n, k, y + 1, x] - hm[n, k, y - 1, x])
+                    coords[n, k, 0] += 0.25 if diff_x > 0.0 else -0.25
+                    coords[n, k, 1] += 0.25 if diff_y > 0.0 else -0.25
+
+        # Map heatmap coordinates to model-input pixel space.
+        if self.config.input_size is not None:
+            in_h, in_w = self.config.input_size
+            sx = float(in_w) / float(W)
+            sy = float(in_h) / float(H)
+            coords[..., 0] *= sx
+            coords[..., 1] *= sy
+
+        return coords, scores

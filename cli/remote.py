@@ -1,0 +1,189 @@
+"""ssh/rsync transport to the RZ/V2H-RDK board."""
+
+from __future__ import annotations
+
+import os
+import shlex
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+SSH_CONNECTION_FAILURE_CODE = 255
+
+# Never removed from the workspace mirror, even though the board writes to it.
+RUNS_DIR = ".drpai_runs"
+
+REPO_SYNC_EXCLUDES = (
+    ".git/",
+    "__pycache__/",
+    "reports/",
+    "datasets_ground_truth/",
+    f"{RUNS_DIR}/",
+)
+
+
+@dataclass(frozen=True)
+class BoardConfig:
+    host: str
+    user: str
+    workspace: str
+    venv: str | None = None
+    ssh_key: str | None = None
+    password_env: str | None = None
+
+
+class RemoteError(Exception):
+    def __init__(self, message: str, *, exit_code: int) -> None:
+        super().__init__(message)
+        self.exit_code = exit_code
+
+
+def _rsh_argv(board: BoardConfig) -> list[str]:
+    argv = []
+    if board.password_env:
+        argv += ["sshpass", "-e"]
+    argv += ["ssh"]
+    if board.ssh_key:
+        argv += ["-i", board.ssh_key]
+    return argv
+
+
+def _subprocess_env(board: BoardConfig) -> dict[str, str] | None:
+    if not board.password_env:
+        return None
+    password = os.environ.get(board.password_env)
+    if password is None:
+        raise RemoteError(
+            f"environment variable {board.password_env!r} (board.password_env) is not set",
+            exit_code=2,
+        )
+    env = os.environ.copy()
+    env["SSHPASS"] = password
+    return env
+
+
+def _log(command: list[str], *, verbose: bool) -> None:
+    if verbose:
+        print("+", " ".join(shlex.quote(part) for part in command))
+
+
+def run_ssh_command(
+    board: BoardConfig, remote_command: str, *, verbose: bool = False
+) -> subprocess.CompletedProcess[str]:
+    """Run one non-interactive ssh command. Returns the completed process; does not
+    raise on the remote command's own exit code, only on ssh/transport failure."""
+    argv = _rsh_argv(board) + [f"{board.user}@{board.host}", remote_command]
+    _log(argv, verbose=verbose)
+    proc = subprocess.run(
+        argv, env=_subprocess_env(board), capture_output=True, text=True
+    )
+    if proc.returncode == SSH_CONNECTION_FAILURE_CODE:
+        raise RemoteError(
+            f"ssh connection to {board.user}@{board.host} failed: {proc.stderr.strip()}",
+            exit_code=2,
+        )
+    return proc
+
+
+def _rsync(args: list[str], board: BoardConfig, *, verbose: bool = False) -> None:
+    rsh = " ".join(shlex.quote(part) for part in _rsh_argv(board))
+    argv = ["rsync", "-az", "-e", rsh] + (["-v"] if verbose else []) + args
+    _log(argv, verbose=verbose)
+    proc = subprocess.run(argv, env=_subprocess_env(board), capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise RemoteError(f"rsync failed: {proc.stderr.strip()}", exit_code=2)
+
+
+def check_board_reachable(board: BoardConfig, *, verbose: bool = False) -> None:
+    """Raise RemoteError if the board is unreachable or its workspace isn't writable."""
+    proc = run_ssh_command(
+        board, f"test -w {shlex.quote(board.workspace)}", verbose=verbose
+    )
+    if proc.returncode != 0:
+        raise RemoteError(
+            f"board {board.host!r} unreachable or workspace {board.workspace!r} "
+            f"not writable: {proc.stderr.strip()}",
+            exit_code=2,
+        )
+
+
+def sync_repository(
+    board: BoardConfig, repo_root: Path, *, verbose: bool = False
+) -> str:
+    """Mirror the repository to <workspace>/drp-ai-deployment/, with --delete.
+    Ground truth and reports stay host-only and are excluded."""
+    remote_path = f"{board.workspace}/drp-ai-deployment/"
+    args = (
+        ["--delete"]
+        + [f"--exclude={pattern}" for pattern in REPO_SYNC_EXCLUDES]
+        + [f"{repo_root}/", f"{board.user}@{board.host}:{remote_path}"]
+    )
+    _rsync(args, board, verbose=verbose)
+    return f"{board.workspace}/drp-ai-deployment"
+
+
+def sync_model(board: BoardConfig, model_path: Path, *, verbose: bool = False) -> str:
+    """Mirror one compiled MERA deployment folder to <workspace>/<basename>/, with
+    --delete. Returns the board-side path."""
+    basename = Path(model_path).name
+    remote_path = f"{board.workspace}/{basename}/"
+    args = ["--delete", f"{model_path}/", f"{board.user}@{board.host}:{remote_path}"]
+    _rsync(args, board, verbose=verbose)
+    return f"{board.workspace}/{basename}"
+
+
+def stage_job(
+    board: BoardConfig, run_name: str, job_dir: Path, *, verbose: bool = False
+) -> str:
+    """Push a local staging directory (job.json + inputs/) to
+    <workspace>/.drpai_runs/<run_name>/. Never --delete: board-side outputs (out/)
+    must survive being written into the same directory afterward."""
+    remote_run_dir = f"{board.workspace}/{RUNS_DIR}/{run_name}/"
+    run_ssh_command(
+        board, f"mkdir -p {shlex.quote(remote_run_dir)}", verbose=verbose
+    )
+    args = [f"{job_dir}/", f"{board.user}@{board.host}:{remote_run_dir}"]
+    _rsync(args, board, verbose=verbose)
+    return f"{board.workspace}/{RUNS_DIR}/{run_name}"
+
+
+def build_run_job_command(
+    board: BoardConfig, *, job_path: str, out_path: str, debug: bool = False
+) -> str:
+    """Build the remote shell command that runs the board job. Activates the venv
+    explicitly, since non-interactive ssh sessions don't source ~/.bashrc."""
+    parts = [f"cd {shlex.quote(f'{board.workspace}/drp-ai-deployment')}"]
+    if board.venv:
+        parts.append(f". {shlex.quote(f'{board.venv}/bin/activate')}")
+    prefix = "DEBUG=1 " if debug else ""
+    parts.append(
+        f"{prefix}python3 -m apps.board_runner.run_job "
+        f"--job {shlex.quote(job_path)} --out {shlex.quote(out_path)}"
+    )
+    return " && ".join(parts)
+
+
+def execute_job(
+    board: BoardConfig,
+    *,
+    job_path: str,
+    out_path: str,
+    debug: bool = False,
+    verbose: bool = False,
+) -> subprocess.CompletedProcess[str]:
+    """Run apps.board_runner.run_job over ssh. The returned process's exit code is
+    the board job's own exit code, propagated rather than raised, so the caller can
+    capture stderr before deciding how to report a failure."""
+    remote_command = build_run_job_command(
+        board, job_path=job_path, out_path=out_path, debug=debug
+    )
+    return run_ssh_command(board, remote_command, verbose=verbose)
+
+
+def fetch_results(
+    board: BoardConfig, run_name: str, local_out_dir: Path, *, verbose: bool = False
+) -> None:
+    """Pull <workspace>/.drpai_runs/<run_name>/out/ back to the host."""
+    remote_path = f"{board.workspace}/{RUNS_DIR}/{run_name}/out/"
+    args = [f"{board.user}@{board.host}:{remote_path}", f"{local_out_dir}/"]
+    _rsync(args, board, verbose=verbose)

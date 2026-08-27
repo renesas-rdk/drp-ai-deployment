@@ -1,0 +1,16 @@
+{
+  "dataset_name": "yolox_hand_bbox",
+  "schema_version": "drpai_ground_truth_v1",
+  "target_model": {
+    "model_name": "yolox",
+    "model_artifact": "yolox_hand_fhd_crop"
+  },
+  "task": "detection",
+  "coordinate_format": "absolute_pixel",
+  "image_count": 5,
+  "object_count": 5,
+  "class_names": [
+    "hand"
+  ],
+  "notes": []
+}

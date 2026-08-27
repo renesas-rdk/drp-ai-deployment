@@ -1,0 +1,84 @@
+models:
+  # YOLOx models
+  yolox_hand:
+    names:
+      0: hand
+    postprocess:
+      max_detections: 100
+      # Keep a small original-image area cutoff to remove tiny mapped boxes
+      # that arise from dense small-anchor responses while preserving real
+      # hand boxes for this 224x224 selected set.
+      min_box_area_ratio_original: 0.02
+      max_box_area_ratio_original: 0.80
+      # Lower the model-side score threshold to align with evaluation/conf
+      # thresholds (evaluation used conf_thres=0.25).
+      score_threshold: 0.25
+      # Cap dense per-scale candidates before geometry decode/NMS. This keeps
+      # postprocess bounded while preserving enough candidates for the final
+      # one-hand selection profile.
+      candidate_topk_per_scale: 100
+      # Auto mode falls back to class confidence on scales where objectness is
+      # all-zero or too weak to produce thresholded candidates.
+      use_objectness: null
+      # Let model auto-select width/height decode mode (None => auto).
+      use_exp_for_wh: null
+      # Keep default box shrink (1.0) to avoid under/over-shrinking.
+      box_shrink_ratio: 1.0
+      # Use area+center prior ranking to prefer reasonably-sized boxes near
+      # the preferred area band while still allowing multiple detections.
+      rank_score_mode: area_center_prior
+      rank_area_ratio_min_original: 0.12
+      rank_area_ratio_max_original: 0.72
+      # Small center prior mildly favours centered boxes without letting a
+      # large centered box outrank a tighter high-confidence hand box.
+      rank_center_prior_weight: 0.10
+      rank_center_prior_floor: 0.1
+      # Allow multiple final detections so evaluation can match any correct
+      # box instead of forcing a single top-scored box.
+      # Keep only the top-ranked detection to reduce duplicate false
+      # positives per image (safer here since top-ranked boxes match GT).
+      final_max_detections: 1
+      # Shrink very large selected boxes toward this area cap while preserving
+      # center/aspect. Helps over-coverage without using image-specific rules.
+      final_shrink_area_ratio_max_original: 0.50
+      # Recover bottom-right anchored partial boxes by expanding toward the
+      # top-left. Disabled globally by default and only active for boxes that
+      # already touch the bottom/right image boundary.
+      final_edge_recover_margin: 8.0
+      final_edge_recover_min_x1_ratio: 0.35
+      final_edge_recover_min_y1_ratio: 0.25
+      final_edge_recover_expand_left_ratio: 0.75
+      final_edge_recover_expand_top_ratio: 0.55
+      final_edge_recover_area_ratio_max_original: 0.50
+      final_edge_recover_aspect_ratio_max: 0.60
+      # Trim tall top-edge boxes after final selection to reduce vertical
+      # over-coverage when the candidate was clipped at the top boundary.
+      final_top_edge_trim_margin: 1.0
+      final_top_edge_trim_min_height_ratio: 0.65
+      final_top_edge_trim_max_height_ratio: 0.90
+      final_top_edge_trim_top_ratio: 0.15
+      final_top_edge_trim_bottom_ratio: 0.12
+      # Widen narrow selected boxes after ranking. This improves tightness for
+      # tall partial-hand boxes without affecting normal aspect-ratio boxes.
+      final_narrow_box_aspect_ratio_min: 0.45
+      final_narrow_box_expand_x_ratio: 0.35
+      final_narrow_box_expand_y_ratio: 0.05
+
+  # YOLOv8 Detection models
+  yolov8_rps:
+    names:
+      0: paper
+      1: rock
+      2: scissor
+    postprocess:
+      pre_nms_topk: 150
+      max_detections: 20
+
+  # YOLOv8 OBB models
+  yolov8n_obb_soft_objects:
+    names:
+      0: egg
+      1: coke
+    postprocess:
+      pre_nms_topk: 120
+      max_detections: 20

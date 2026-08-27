@@ -1,0 +1,195 @@
+{
+  "schema_version": "drpai_ground_truth_v1",
+  "dataset_name": "yolov8_rps",
+  "target_model": {
+    "model_name": "yolov8_detect",
+    "model_artifact": "yolov8_rps"
+  },
+  "task": "detection",
+  "coordinate_format": "absolute_pixel",
+  "classes": [
+    {
+      "class_id": 0,
+      "class_name": "Paper"
+    },
+    {
+      "class_id": 1,
+      "class_name": "Rock"
+    },
+    {
+      "class_id": 2,
+      "class_name": "Scissors"
+    }
+  ],
+  "samples": [
+    {
+      "sample_id": "Screen-Recording-2023-03-11-at-9_48_18-PM_mov-285_jpg.rf.1721690e3841f6da501f770f94209785",
+      "image": {
+        "path": "images/Screen-Recording-2023-03-11-at-9_48_18-PM_mov-285_jpg.rf.1721690e3841f6da501f770f94209785.jpg",
+        "width": 640,
+        "height": 640
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 1,
+          "class_name": "Rock",
+          "bbox_xyxy_abs": [
+            351.0,
+            349.0,
+            406.5,
+            489.0
+          ],
+          "bbox_xywh_abs": [
+            351.0,
+            349.0,
+            55.5,
+            140.0
+          ]
+        },
+        {
+          "object_id": 1,
+          "class_id": 1,
+          "class_name": "Rock",
+          "bbox_xyxy_abs": [
+            201.0,
+            262.0,
+            248.5,
+            371.5
+          ],
+          "bbox_xywh_abs": [
+            201.0,
+            262.0,
+            47.5,
+            109.5
+          ]
+        }
+      ]
+    },
+    {
+      "sample_id": "egohands-public-1621349892971_png_jpg.rf.17cbaeda77b1e4ace7859f9e086e5907",
+      "image": {
+        "path": "images/egohands-public-1621349892971_png_jpg.rf.17cbaeda77b1e4ace7859f9e086e5907.jpg",
+        "width": 640,
+        "height": 640
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 0,
+          "class_name": "Paper",
+          "bbox_xyxy_abs": [
+            246.0,
+            532.0,
+            513.5,
+            639.5
+          ],
+          "bbox_xywh_abs": [
+            246.0,
+            532.0,
+            267.5,
+            107.5
+          ]
+        }
+      ]
+    },
+    {
+      "sample_id": "egohands-public-1623712845743_png_jpg.rf.17dde5ed33aa7811032e887d106e4612",
+      "image": {
+        "path": "images/egohands-public-1623712845743_png_jpg.rf.17dde5ed33aa7811032e887d106e4612.jpg",
+        "width": 640,
+        "height": 640
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 0,
+          "class_name": "Paper",
+          "bbox_xyxy_abs": [
+            278.0,
+            479.0,
+            479.0,
+            606.5
+          ],
+          "bbox_xywh_abs": [
+            278.0,
+            479.0,
+            201.0,
+            127.5
+          ]
+        }
+      ]
+    },
+    {
+      "sample_id": "egohands-public-1624035531232_png_jpg.rf.179031a94b8f2d600598130dc72a55fc",
+      "image": {
+        "path": "images/egohands-public-1624035531232_png_jpg.rf.179031a94b8f2d600598130dc72a55fc.jpg",
+        "width": 640,
+        "height": 640
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 2,
+          "class_name": "Scissors",
+          "bbox_xyxy_abs": [
+            24.0,
+            206.0,
+            373.0,
+            527.5
+          ],
+          "bbox_xywh_abs": [
+            24.0,
+            206.0,
+            349.0,
+            321.5
+          ]
+        }
+      ]
+    },
+    {
+      "sample_id": "youtube-113_jpg.rf.17d494ba3903becda1dde592b64a253c",
+      "image": {
+        "path": "images/youtube-113_jpg.rf.17d494ba3903becda1dde592b64a253c.jpg",
+        "width": 640,
+        "height": 640
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 1,
+          "class_name": "Rock",
+          "bbox_xyxy_abs": [
+            1.0,
+            76.0,
+            141.5,
+            347.5
+          ],
+          "bbox_xywh_abs": [
+            1.0,
+            76.0,
+            140.5,
+            271.5
+          ]
+        },
+        {
+          "object_id": 1,
+          "class_id": 1,
+          "class_name": "Rock",
+          "bbox_xyxy_abs": [
+            426.0,
+            58.0,
+            553.0,
+            268.0
+          ],
+          "bbox_xywh_abs": [
+            426.0,
+            58.0,
+            127.0,
+            210.0
+          ]
+        }
+      ]
+    }
+  ]
+}
