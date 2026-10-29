@@ -5,7 +5,7 @@
     "host": "10.5.5.111",
     "user": "ubuntu",
     "workspace": "/home/ubuntu/drpai_ws",
-    "venv": "/home/ubuntu/drpai_ws/.venv-3.12.3"
+    "venv": "/home/ubuntu/drpai_ws/.venv"
   },
 
   "defaults": {

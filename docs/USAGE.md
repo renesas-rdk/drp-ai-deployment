@@ -63,7 +63,7 @@ It has three top-level keys: `board`, `defaults` and `runs`.
     "host": "10.5.5.111",
     "user": "ubuntu",
     "workspace": "/home/ubuntu/drpai_ws",
-    "venv": "/home/ubuntu/.venv-3.12.3"
+    "venv": "/home/ubuntu/drpai_ws/.venv"
   },
 
   "defaults": {
@@ -129,8 +129,8 @@ passwordless login.
 
 On Ubuntu 24.04 the board's system Python is protected under PEP 668, so the MERA and TVM
 wheels normally live in a virtual environment: set `venv` in nearly all cases. A
-non-interactive ssh session does not read `~/.bashrc`, so `pyenv` shims are not on `PATH`
-and the environment cannot be discovered automatically.
+non-interactive ssh session does not activate any environment, so the environment cannot
+be discovered automatically.
 
 ### 2.3 `defaults`
 
@@ -432,7 +432,7 @@ the higher value wins. Keep them aligned, or a change to one will appear to do n
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `ModuleNotFoundError: mera` on the board | Non-interactive ssh does not read `~/.bashrc`, so `pyenv` shims and the venv are not on `PATH`. | Set `board.venv` to the absolute environment path. |
+| `ModuleNotFoundError: mera` on the board | Non-interactive ssh does not activate the venv, so the MERA and TVM wheels are not on the Python path. | Set `board.venv` to the absolute environment path. |
 | Exit 1, "run name must be a single path component" | `name` contains `/`, or is `.` or `..`. | Rename the run. Reports are always `reports/<name>/`. |
 | Exit 1, model/dataset mismatch | `dataset_meta.target_model.model_name` differs from `run.model`. | Point the run at the matching dataset, or correct the dataset meta. |
 | Exit 1, missing path | A `model_path`, `dataset` or image does not exist on the host. | Preflight lists the offending path. |

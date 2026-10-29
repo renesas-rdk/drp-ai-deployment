@@ -36,9 +36,9 @@ python3 drpai.py
 | | Host PC | RZ/V2H-RDK board |
 | --- | --- | --- |
 | OS | Ubuntu 24.04 LTS | Ubuntu 24.04 (embedded) |
-| Python | 3.12.3 | 3.12.3 |
-| Packages | none (standard library only) | `mera`, `mera2_runtime`, `tvm` wheels from [DRP-AI TVM - How to install and run Python API](https://github.com/renesas-rz/rzv_drp-ai_tvm/tree/main/how-to/python); `opencv-python==4.10.0.84` |
-| Tools | `ssh`, `rsync` | ssh server |
+| Python | 3.12 | 3.12 (system Python of Ubuntu 24.04) |
+| Packages | none (standard library only) | `mera`, `mera2_runtime`, `tvm` wheels from [DRP-AI TVM `v2.8.0-hotfix2`, `how-to/python`](https://github.com/renesas-rz/rzv_drp-ai_tvm/tree/v2.8.0-hotfix2/how-to/python); `opencv-python==4.10.0.84` |
+| Tools | `ssh`, `rsync` | ssh server, `rsync`, `python3-venv` |
 
 The Host PC needs no third-party Python packages: the orchestrator, the evaluation metrics
 and the profiling reports are written against the standard library. Everything requiring
@@ -49,7 +49,7 @@ vendor runtimes stays on the board.
 ### Host PC
 
 ```bash
-git clone https://partnergitlab.renesas.solutions/sst1/industrial/ws078/ai/drp-ai-deployment.git
+git clone https://github.com/renesas-rdk/drp-ai-deployment.git
 cd drp-ai-deployment
 ```
 
@@ -59,55 +59,39 @@ Then create `settings.json` describing your board and models; see
 ### RZ/V2H-RDK Board
 
 Under PEP 668 the system Python is protected from direct `pip` installation, so the vendor
-wheels go into a virtual environment.
-
-If Python 3.12 and `pyenv` are already installed:
-
-```bash
-source ~/.bashrc
-pyenv local 3.12.3
-python -m venv .venv
-source .venv/bin/activate
-```
-
-First-time setup:
+wheels go into a virtual environment created from the system Python 3.12. The wheels are
+built for CPython 3.12 (`cp312`) on `aarch64`, which matches the Python that Ubuntu 24.04
+ships. The board needs internet access while `pip` resolves the wheel dependencies.
 
 ```bash
-# 1. Build dependencies
+# 1. System packages: the venv module and the rsync receiver.
+#    Skip any package that is already installed.
 sudo apt update
-sudo apt install -y build-essential curl git \
-  libssl-dev zlib1g-dev libbz2-dev libreadline-dev libsqlite3-dev \
-  libncursesw5-dev xz-utils tk-dev libxml2-dev libxmlsec1-dev \
-  libffi-dev liblzma-dev ca-certificates
+sudo apt install -y python3-venv rsync
 
-# 2. pyenv
-curl https://pyenv.run | bash
-```
-
-Add to `~/.bashrc`:
-
-```bash
-export PYENV_ROOT="$HOME/.pyenv"
-export PATH="$PYENV_ROOT/bin:$PATH"
-eval "$(pyenv init -)"
-```
-
-```bash
-# 3. Python 3.12 and the environment
-source ~/.bashrc
-pyenv install 3.12.3
-pyenv local 3.12.3
-python -m venv .venv
+# 2. Workspace and virtual environment
+mkdir -p ~/drpai_ws && cd ~/drpai_ws
+python3 --version                     # must report Python 3.12.x
+python3 -m venv .venv
 source .venv/bin/activate
+
+# 3. MERA and TVM wheels from DRP-AI TVM v2.8.0-hotfix2
+TVM_REF=v2.8.0-hotfix2
+BASE=https://raw.githubusercontent.com/renesas-rz/rzv_drp-ai_tvm/${TVM_REF}/how-to/python
+for whl in \
+    mera-2.6.0-cp312-cp312-linux_aarch64.whl \
+    mera2_runtime-2.6.0-cp312-cp312-linux_aarch64.whl \
+    tvm-0.7.0.dev1619+g57142b014-cp312-cp312-linux_aarch64.whl; do
+  curl -fL -o "$whl" "$BASE/$whl"
+done
 
 # 4. Vendor runtimes and imaging
-python3 -m pip install ../*.whl          # mera, mera2_runtime, tvm
-pip install opencv-python==4.10.0.84
+pip install ./*.whl opencv-python==4.10.0.84
 ```
 
-Record the environment's absolute path as `board.venv` in `settings.json`. A
-non-interactive ssh session does not read `~/.bashrc`, so `pyenv` shims are not on `PATH`
-and the environment must be named explicitly.
+Record the environment's absolute path, for example `/home/ubuntu/drpai_ws/.venv`, as
+`board.venv` in `settings.json`. A non-interactive ssh session does not run
+`source .venv/bin/activate`, so the environment must be named explicitly.
 
 ### Board Workspace Layout
 
@@ -116,7 +100,7 @@ and the environment must be named explicitly.
 ```text
 <workspace>/                       e.g. /home/ubuntu/drpai_ws
 ├── drp-ai-deployment/             mirrored repository
-├── .venv-3.12.3/                  virtual environment
+├── .venv/                         virtual environment
 ├── *.whl                          MERA / TVM wheels
 ├── mp_handlandmark_fhd_crop/      compiled model deployments
 ├── hrnetv2_hands_fhd_crop/
