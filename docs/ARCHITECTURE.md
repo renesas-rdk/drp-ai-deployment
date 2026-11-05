@@ -647,6 +647,7 @@ drp-ai-deployment/
 │   └── metrics/                      detection, OBB, keypoint metrics
 ├── profiling/                        host-side performance reporting
 ├── datasets_ground_truth/            ground-truth datasets per model
+├── examples/                         bundled compiled example model
 ├── scripts/                          dataset preparation
 └── docs/
     ├── ARCHITECTURE.md               this document

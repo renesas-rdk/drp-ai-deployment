@@ -28,60 +28,12 @@
     {
       "name": "mediapipe",
       "model": "mediapipe",
-      "model_path": "/mnt/data/drpai/rzv2h/ros2_ws/drpai_ws/mp_handlandmark_fhd_crop",
+      "model_path": "examples/mediapipe_hand_landmark/mp_handlandmark_fhd_crop",
       "detection": {
         "images": ["datasets_ground_truth/mediapipe_hand_keypoints/images/IMG_00000002.jpg"]
       },
       "evaluation": {
         "dataset": "datasets_ground_truth/mediapipe_hand_keypoints"
-      }
-    },
-    {
-      "name": "hrnetv2",
-      "model": "hrnetv2",
-      "model_path": "/mnt/data/drpai/rzv2h/ros2_ws/drpai_ws/hrnetv2_hands_fhd_crop",
-      "detection": {
-        "images": ["datasets_ground_truth/hrnetv2_hand_keypoints/images/IMG_00000002.jpg"]
-      },
-      "evaluation": {
-        "dataset": "datasets_ground_truth/hrnetv2_hand_keypoints"
-      }
-    },
-    {
-      "name": "yolox",
-      "model": "yolox",
-      "model_key": "yolox_hand",
-      "model_path": "/mnt/data/drpai/rzv2h/ros2_ws/drpai_ws/yolox_hand_fhd_crop",
-      "detection": {
-        "images": ["datasets_ground_truth/yolox_hand_bbox/images/IMG_00000002.jpg"]
-      },
-      "evaluation": {
-        "dataset": "datasets_ground_truth/yolox_hand_bbox",
-        "iou_thres": 0.45
-      }
-    },
-    {
-      "name": "yolov8_rps",
-      "model": "yolov8_detect",
-      "model_key": "yolov8_rps",
-      "model_path": "/mnt/data/drpai/rzv2h/ros2_ws/drpai_ws/yolov8_rps",
-      "detection": {
-        "images": ["datasets_ground_truth/yolov8_rps/images/egohands-public-1621349892971_png_jpg.rf.17cbaeda77b1e4ace7859f9e086e5907.jpg"]
-      },
-      "evaluation": {
-        "dataset": "datasets_ground_truth/yolov8_rps"
-      }
-    },
-    {
-      "name": "yolov8_obb",
-      "model": "yolov8_obb",
-      "model_key": "yolov8n_obb_soft_objects",
-      "model_path": "/mnt/data/drpai/rzv2h/ros2_ws/drpai_ws/yolov8n_obb_soft_objects",
-      "detection": {
-        "images": ["datasets_ground_truth/yolov8_obb_soft_objects/images/image_20260414_140826_png.rf.138aca463165e4de4e22697d2dc3e81f.jpg"]
-      },
-      "evaluation": {
-        "dataset": "datasets_ground_truth/yolov8_obb_soft_objects"
       }
     }
   ]

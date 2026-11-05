@@ -1,0 +1,6750 @@
+{
+  "subgraphs": [
+    {
+      "nodes": [
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_0",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_1",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_10",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_11",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_12",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_13",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_14",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_15",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_16",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_17",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_18",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_19",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_2",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_20",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_21",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_22",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_23",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_24",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_25",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_26",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_27",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_28",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_29",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_3",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_30",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_31",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_4",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_5",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_6",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_7",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_8",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70000_9",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_0",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_1",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_10",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_11",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_12",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_13",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_14",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_15",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_16",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_17",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_18",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_19",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_2",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_20",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_21",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_22",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_23",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_24",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_25",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_26",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_27",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_28",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_29",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_3",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_30",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_31",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_4",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_5",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_6",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_7",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_8",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70001_9",
+            "shape": []
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70002",
+            "shape": [
+              64,
+              1,
+              1,
+              16
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70003",
+            "shape": [
+              672,
+              1,
+              1,
+              112
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70004",
+            "shape": [
+              480,
+              1,
+              1,
+              80
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70005",
+            "shape": [
+              480,
+              1,
+              1,
+              80
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70006",
+            "shape": [
+              240,
+              1,
+              1,
+              40
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70007",
+            "shape": [
+              24,
+              3,
+              3,
+              3
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70008",
+            "shape": [
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70009",
+            "shape": [
+              24
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70010",
+            "shape": [
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70011",
+            "shape": [
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70012",
+            "shape": [
+              24
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70013",
+            "shape": [
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70014",
+            "shape": [
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70015",
+            "shape": [
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70016",
+            "shape": [
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70017",
+            "shape": [
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70018",
+            "shape": [
+              1
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70019",
+            "shape": [
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70020",
+            "shape": [
+              40
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "x",
+            "name": "FloatVecConstant_70021",
+            "shape": [
+              1
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70022",
+            "shape": [
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70023",
+            "shape": [
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70024",
+            "shape": [
+              40
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70025",
+            "shape": [
+              64
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70026",
+            "shape": [
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70027",
+            "shape": [
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70028",
+            "shape": [
+              24
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70029",
+            "shape": [
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70030",
+            "shape": [
+              240,
+              1,
+              1,
+              40
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70031",
+            "shape": [
+              1,
+              3,
+              3,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70032",
+            "shape": [
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70033",
+            "shape": [
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70034",
+            "shape": [
+              144,
+              1,
+              1,
+              24
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70035",
+            "shape": [
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70036",
+            "shape": [
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70037",
+            "shape": [
+              112
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70038",
+            "shape": [
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70039",
+            "shape": [
+              144,
+              1,
+              1,
+              24
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70040",
+            "shape": [
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70041",
+            "shape": [
+              1152,
+              1,
+              1,
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70042",
+            "shape": [
+              112
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70043",
+            "shape": [
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70044",
+            "shape": [
+              1152,
+              1,
+              1,
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70045",
+            "shape": [
+              112
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70046",
+            "shape": [
+              1152,
+              1,
+              1,
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70047",
+            "shape": [
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "HW",
+            "name": "FloatVecConstant_70048",
+            "shape": [
+              1152,
+              63
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70049",
+            "shape": [
+              1152,
+              1,
+              1,
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70050",
+            "shape": [
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70051",
+            "shape": [
+              80,
+              1,
+              1,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70052",
+            "shape": [
+              80
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70053",
+            "shape": [
+              672,
+              1,
+              1,
+              112
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70054",
+            "shape": [
+              16
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70055",
+            "shape": [
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70056",
+            "shape": [
+              80
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70057",
+            "shape": [
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70058",
+            "shape": [
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70059",
+            "shape": [
+              480,
+              1,
+              1,
+              80
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70060",
+            "shape": [
+              24,
+              1,
+              1,
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70061",
+            "shape": [
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70062",
+            "shape": [
+              192,
+              1,
+              1,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "W",
+            "name": "FloatVecConstant_70063",
+            "shape": [
+              63
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "W",
+            "name": "FloatVecConstant_70064",
+            "shape": [
+              63
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70065",
+            "shape": [
+              192,
+              1,
+              1,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "HW",
+            "name": "FloatVecConstant_70066",
+            "shape": [
+              1152,
+              1
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "HW",
+            "name": "FloatVecConstant_70067",
+            "shape": [
+              1152,
+              1
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70068",
+            "shape": [
+              24
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70069",
+            "shape": [
+              1,
+              5,
+              5,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70070",
+            "shape": [
+              1,
+              5,
+              5,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70071",
+            "shape": [
+              1,
+              5,
+              5,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70072",
+            "shape": [
+              1,
+              5,
+              5,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70073",
+            "shape": [
+              1,
+              5,
+              5,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70074",
+            "shape": [
+              1,
+              5,
+              5,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70075",
+            "shape": [
+              1,
+              3,
+              3,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70076",
+            "shape": [
+              1,
+              3,
+              3,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70077",
+            "shape": [
+              1,
+              5,
+              5,
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70078",
+            "shape": [
+              1,
+              3,
+              3,
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70079",
+            "shape": [
+              112,
+              1,
+              1,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70080",
+            "shape": [
+              64
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70081",
+            "shape": [
+              112,
+              1,
+              1,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70082",
+            "shape": [
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70083",
+            "shape": [
+              112,
+              1,
+              1,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70084",
+            "shape": [
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70085",
+            "shape": [
+              80
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70086",
+            "shape": [
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70087",
+            "shape": [
+              16,
+              1,
+              1,
+              24
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70088",
+            "shape": [
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70089",
+            "shape": [
+              80,
+              1,
+              1,
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70090",
+            "shape": [
+              672,
+              1,
+              1,
+              112
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70091",
+            "shape": [
+              24,
+              1,
+              1,
+              64
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70092",
+            "shape": [
+              40,
+              1,
+              1,
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70093",
+            "shape": [
+              192,
+              1,
+              1,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "C",
+            "name": "FloatVecConstant_70094",
+            "shape": [
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70095",
+            "shape": [
+              1,
+              5,
+              5,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70096",
+            "shape": [
+              192,
+              1,
+              1,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70097",
+            "shape": [
+              1,
+              3,
+              3,
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70098",
+            "shape": [
+              1,
+              5,
+              5,
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70099",
+            "shape": [
+              80,
+              1,
+              1,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "HW",
+            "name": "FloatVecConstant_70100",
+            "shape": [
+              1152,
+              63
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70101",
+            "shape": [
+              40,
+              1,
+              1,
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70102",
+            "shape": [
+              1,
+              3,
+              3,
+              64
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "FloatVecConstant",
+          "output": {
+            "dt": "Float32",
+            "layout": "OHWI",
+            "name": "FloatVecConstant_70103",
+            "shape": [
+              1,
+              3,
+              3,
+              24
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "in_0": {
+              "dt": "Float32",
+              "layout": "HW",
+              "name": "Identity_70197",
+              "shape": [
+                1,
+                63
+              ]
+            },
+            "in_1": {
+              "dt": "Float32",
+              "layout": "HW",
+              "name": "Identity_1_70200",
+              "shape": [
+                1,
+                1
+              ]
+            },
+            "in_2": {
+              "dt": "Float32",
+              "layout": "HW",
+              "name": "Identity_2_70199",
+              "shape": [
+                1,
+                1
+              ]
+            },
+            "in_3": {
+              "dt": "Float32",
+              "layout": "HW",
+              "name": "Identity_3_70198",
+              "shape": [
+                1,
+                63
+              ]
+            }
+          },
+          "op_name": "OutputNode",
+          "output": {
+            "dt": "UInt8",
+            "layout": "x",
+            "name": "GraphOutputs",
+            "shape": [
+              1
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "HW",
+              "name": "model_1_model_conv_handflag_MatMul_model_1_model_conv_handflag_BiasAdd_Gemm__101_0_70195",
+              "shape": [
+                1,
+                1
+              ]
+            }
+          },
+          "op_name": "Sigmoid",
+          "output": {
+            "dt": "Float32",
+            "layout": "HW",
+            "name": "Identity_1_70200",
+            "shape": [
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "HW",
+              "name": "model_1_model_conv_handedness_MatMul_model_1_model_conv_handedness_BiasAdd_Gemm__102_0_70196",
+              "shape": [
+                1,
+                1
+              ]
+            }
+          },
+          "op_name": "Sigmoid",
+          "output": {
+            "dt": "Float32",
+            "layout": "HW",
+            "name": "Identity_2_70199",
+            "shape": [
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "alpha": "1",
+            "beta": "1",
+            "trans_a": "0",
+            "trans_b": "0"
+          },
+          "input_names": {
+            "a": {
+              "dt": "Float32",
+              "layout": "HW",
+              "name": "model_1_model_global_average_pooling2d_Mean_Squeeze__592_0_70194",
+              "shape": [
+                1,
+                1152
+              ]
+            },
+            "b": {
+              "dt": "Float32",
+              "layout": "HW",
+              "name": "FloatVecConstant_70100",
+              "shape": [
+                1152,
+                63
+              ]
+            },
+            "c": {
+              "dt": "Float32",
+              "layout": "W",
+              "name": "FloatVecConstant_70063",
+              "shape": [
+                63
+              ]
+            }
+          },
+          "op_name": "CanGemm",
+          "output": {
+            "dt": "Float32",
+            "layout": "HW",
+            "name": "Identity_3_70198",
+            "shape": [
+              1,
+              63
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "alpha": "1",
+            "beta": "1",
+            "trans_a": "0",
+            "trans_b": "0"
+          },
+          "input_names": {
+            "a": {
+              "dt": "Float32",
+              "layout": "HW",
+              "name": "model_1_model_global_average_pooling2d_Mean_Squeeze__592_0_70194",
+              "shape": [
+                1,
+                1152
+              ]
+            },
+            "b": {
+              "dt": "Float32",
+              "layout": "HW",
+              "name": "FloatVecConstant_70048",
+              "shape": [
+                1152,
+                63
+              ]
+            },
+            "c": {
+              "dt": "Float32",
+              "layout": "W",
+              "name": "FloatVecConstant_70064",
+              "shape": [
+                63
+              ]
+            }
+          },
+          "op_name": "CanGemm",
+          "output": {
+            "dt": "Float32",
+            "layout": "HW",
+            "name": "Identity_70197",
+            "shape": [
+              1,
+              63
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_Relu6_model_1_model_batch_normalization_FusedBatchNormV3_model_1_model_batch_normalization_1_FusedBatchNormV3_model_1_model_depthwise_conv2d_depthwise_model_1_model_conv2d_5_Conv2D_model_1_model_conv2d_Conv2D_70104",
+              "shape": [
+                1,
+                112,
+                112,
+                24
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_0",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_0",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__11_0_70105",
+            "shape": [
+              1,
+              112,
+              112,
+              24
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_1_Relu6_model_1_model_batch_normalization_1_FusedBatchNormV3_model_1_model_depthwise_conv2d_depthwise_model_1_model_conv2d_5_Conv2D_70106",
+              "shape": [
+                1,
+                112,
+                112,
+                24
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_1",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_1",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__13_0_70107",
+            "shape": [
+              1,
+              112,
+              112,
+              24
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_2_Relu6_model_1_model_batch_normalization_3_FusedBatchNormV3_model_1_model_batch_normalization_4_FusedBatchNormV3_model_1_model_depthwise_conv2d_1_depthwise_model_1_model_conv2d_2_Conv2D_70109",
+              "shape": [
+                1,
+                112,
+                112,
+                64
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_2",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_2",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__16_0_70110",
+            "shape": [
+              1,
+              112,
+              112,
+              64
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_3_Relu6_model_1_model_batch_normalization_4_FusedBatchNormV3_model_1_model_depthwise_conv2d_1_depthwise_70111",
+              "shape": [
+                1,
+                56,
+                56,
+                64
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_3",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_3",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__18_0_70112",
+            "shape": [
+              1,
+              56,
+              56,
+              64
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_4_Relu6_model_1_model_batch_normalization_6_FusedBatchNormV3_model_1_model_batch_normalization_10_FusedBatchNormV3_model_1_model_depthwise_conv2d_3_depthwise_model_1_model_conv2d_4_Conv2D_70114",
+              "shape": [
+                1,
+                56,
+                56,
+                144
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_4",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_4",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__21_0_70115",
+            "shape": [
+              1,
+              56,
+              56,
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_5_Relu6_model_1_model_batch_normalization_7_FusedBatchNormV3_model_1_model_batch_normalization_10_FusedBatchNormV3_model_1_model_depthwise_conv2d_3_depthwise_model_1_model_depthwise_conv2d_2_depthwise_70116",
+              "shape": [
+                1,
+                56,
+                56,
+                144
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_5",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_5",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__23_0_70117",
+            "shape": [
+              1,
+              56,
+              56,
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_6_Relu6_model_1_model_batch_normalization_9_FusedBatchNormV3_model_1_model_batch_normalization_10_FusedBatchNormV3_model_1_model_depthwise_conv2d_3_depthwise_model_1_model_conv2d_6_Conv2D_70120",
+              "shape": [
+                1,
+                56,
+                56,
+                144
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_6",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_6",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__26_0_70121",
+            "shape": [
+              1,
+              56,
+              56,
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_7_Relu6_model_1_model_batch_normalization_10_FusedBatchNormV3_model_1_model_depthwise_conv2d_3_depthwise_70122",
+              "shape": [
+                1,
+                28,
+                28,
+                144
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_7",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_7",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__28_0_70123",
+            "shape": [
+              1,
+              28,
+              28,
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_8_Relu6_model_1_model_batch_normalization_12_FusedBatchNormV3_model_1_model_batch_normalization_16_FusedBatchNormV3_model_1_model_depthwise_conv2d_5_depthwise_model_1_model_conv2d_8_Conv2D_70125",
+              "shape": [
+                1,
+                28,
+                28,
+                240
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_8",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_8",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__31_0_70126",
+            "shape": [
+              1,
+              28,
+              28,
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_9_Relu6_model_1_model_batch_normalization_13_FusedBatchNormV3_model_1_model_batch_normalization_16_FusedBatchNormV3_model_1_model_depthwise_conv2d_5_depthwise_model_1_model_depthwise_conv2d_4_depthwise_70127",
+              "shape": [
+                1,
+                28,
+                28,
+                240
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_9",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_9",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__33_0_70128",
+            "shape": [
+              1,
+              28,
+              28,
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_10_Relu6_model_1_model_batch_normalization_15_FusedBatchNormV3_model_1_model_batch_normalization_16_FusedBatchNormV3_model_1_model_depthwise_conv2d_5_depthwise_model_1_model_conv2d_10_Conv2D_70131",
+              "shape": [
+                1,
+                28,
+                28,
+                240
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_10",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_10",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__36_0_70132",
+            "shape": [
+              1,
+              28,
+              28,
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_11_Relu6_model_1_model_batch_normalization_16_FusedBatchNormV3_model_1_model_depthwise_conv2d_5_depthwise_70133",
+              "shape": [
+                1,
+                14,
+                14,
+                240
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_11",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_11",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__38_0_70134",
+            "shape": [
+              1,
+              14,
+              14,
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_12_Relu6_model_1_model_batch_normalization_18_FusedBatchNormV3_model_1_model_batch_normalization_25_FusedBatchNormV3_model_1_model_depthwise_conv2d_8_depthwise_model_1_model_conv2d_12_Conv2D_70136",
+              "shape": [
+                1,
+                14,
+                14,
+                480
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_12",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_12",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__41_0_70137",
+            "shape": [
+              1,
+              14,
+              14,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_13_Relu6_model_1_model_batch_normalization_19_FusedBatchNormV3_model_1_model_batch_normalization_25_FusedBatchNormV3_model_1_model_depthwise_conv2d_8_depthwise_model_1_model_depthwise_conv2d_6_depthwise_70138",
+              "shape": [
+                1,
+                14,
+                14,
+                480
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_13",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_13",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__43_0_70139",
+            "shape": [
+              1,
+              14,
+              14,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_14_Relu6_model_1_model_batch_normalization_21_FusedBatchNormV3_model_1_model_batch_normalization_25_FusedBatchNormV3_model_1_model_depthwise_conv2d_8_depthwise_model_1_model_conv2d_14_Conv2D_70142",
+              "shape": [
+                1,
+                14,
+                14,
+                480
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_14",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_14",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__46_0_70143",
+            "shape": [
+              1,
+              14,
+              14,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_15_Relu6_model_1_model_batch_normalization_22_FusedBatchNormV3_model_1_model_batch_normalization_25_FusedBatchNormV3_model_1_model_depthwise_conv2d_8_depthwise_model_1_model_depthwise_conv2d_7_depthwise_70144",
+              "shape": [
+                1,
+                14,
+                14,
+                480
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_15",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_15",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__48_0_70145",
+            "shape": [
+              1,
+              14,
+              14,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_16_Relu6_model_1_model_batch_normalization_24_FusedBatchNormV3_model_1_model_batch_normalization_25_FusedBatchNormV3_model_1_model_depthwise_conv2d_8_depthwise_model_1_model_conv2d_16_Conv2D_70148",
+              "shape": [
+                1,
+                14,
+                14,
+                480
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_16",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_16",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__51_0_70149",
+            "shape": [
+              1,
+              14,
+              14,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_17_Relu6_model_1_model_batch_normalization_25_FusedBatchNormV3_model_1_model_depthwise_conv2d_8_depthwise_70150",
+              "shape": [
+                1,
+                14,
+                14,
+                480
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_17",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_17",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__53_0_70151",
+            "shape": [
+              1,
+              14,
+              14,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_18_Relu6_model_1_model_batch_normalization_27_FusedBatchNormV3_model_1_model_batch_normalization_34_FusedBatchNormV3_model_1_model_depthwise_conv2d_11_depthwise_model_1_model_conv2d_18_Conv2D_70153",
+              "shape": [
+                1,
+                14,
+                14,
+                672
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_18",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_18",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__56_0_70154",
+            "shape": [
+              1,
+              14,
+              14,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_19_Relu6_model_1_model_batch_normalization_28_FusedBatchNormV3_model_1_model_batch_normalization_34_FusedBatchNormV3_model_1_model_depthwise_conv2d_11_depthwise_model_1_model_depthwise_conv2d_9_depthwise_70155",
+              "shape": [
+                1,
+                14,
+                14,
+                672
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_19",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_19",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__58_0_70156",
+            "shape": [
+              1,
+              14,
+              14,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_20_Relu6_model_1_model_batch_normalization_30_FusedBatchNormV3_model_1_model_batch_normalization_34_FusedBatchNormV3_model_1_model_depthwise_conv2d_11_depthwise_model_1_model_conv2d_20_Conv2D_70159",
+              "shape": [
+                1,
+                14,
+                14,
+                672
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_20",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_20",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__61_0_70160",
+            "shape": [
+              1,
+              14,
+              14,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_21_Relu6_model_1_model_batch_normalization_31_FusedBatchNormV3_model_1_model_depthwise_conv2d_10_depthwise_model_1_model_depthwise_conv2d_11_depthwise_70161",
+              "shape": [
+                1,
+                14,
+                14,
+                672
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_21",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_21",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__63_0_70162",
+            "shape": [
+              1,
+              14,
+              14,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_22_Relu6_model_1_model_batch_normalization_33_FusedBatchNormV3_model_1_model_batch_normalization_34_FusedBatchNormV3_model_1_model_depthwise_conv2d_11_depthwise_model_1_model_conv2d_22_Conv2D_70165",
+              "shape": [
+                1,
+                14,
+                14,
+                672
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_22",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_22",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__66_0_70166",
+            "shape": [
+              1,
+              14,
+              14,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_23_Relu6_model_1_model_batch_normalization_34_FusedBatchNormV3_model_1_model_depthwise_conv2d_11_depthwise_70167",
+              "shape": [
+                1,
+                7,
+                7,
+                672
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_23",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_23",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__68_0_70168",
+            "shape": [
+              1,
+              7,
+              7,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_24_Relu6_model_1_model_batch_normalization_36_FusedBatchNormV3_model_1_model_batch_normalization_46_FusedBatchNormV3_model_1_model_depthwise_conv2d_15_depthwise_model_1_model_conv2d_24_Conv2D_70170",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_24",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_24",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__71_0_70171",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_25_Relu6_model_1_model_batch_normalization_37_FusedBatchNormV3_model_1_model_depthwise_conv2d_12_depthwise_model_1_model_depthwise_conv2d_15_depthwise_70172",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_25",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_25",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__73_0_70173",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_26_Relu6_model_1_model_batch_normalization_39_FusedBatchNormV3_model_1_model_batch_normalization_46_FusedBatchNormV3_model_1_model_depthwise_conv2d_15_depthwise_model_1_model_conv2d_26_Conv2D_70176",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_26",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_26",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__76_0_70177",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_27_Relu6_model_1_model_batch_normalization_40_FusedBatchNormV3_model_1_model_depthwise_conv2d_13_depthwise_model_1_model_depthwise_conv2d_15_depthwise_70178",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_27",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_27",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__78_0_70179",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_28_Relu6_model_1_model_batch_normalization_42_FusedBatchNormV3_model_1_model_batch_normalization_46_FusedBatchNormV3_model_1_model_depthwise_conv2d_15_depthwise_model_1_model_conv2d_28_Conv2D_70182",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_28",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_28",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__81_0_70183",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_29_Relu6_model_1_model_batch_normalization_43_FusedBatchNormV3_model_1_model_depthwise_conv2d_14_depthwise_model_1_model_depthwise_conv2d_15_depthwise_70184",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_29",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_29",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__83_0_70185",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_30_Relu6_model_1_model_batch_normalization_45_FusedBatchNormV3_model_1_model_batch_normalization_46_FusedBatchNormV3_model_1_model_depthwise_conv2d_15_depthwise_model_1_model_conv2d_30_Conv2D_70188",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_30",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_30",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__86_0_70189",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_re_lu_31_Relu6_model_1_model_batch_normalization_46_FusedBatchNormV3_model_1_model_depthwise_conv2d_15_depthwise_70190",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            },
+            "max": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70001_31",
+              "shape": []
+            },
+            "min": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70000_31",
+              "shape": []
+            }
+          },
+          "op_name": "CanClip",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "Relu6__88_0_70191",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {},
+          "op_name": "Var",
+          "output": {
+            "dt": "Float32",
+            "layout": "NCHW",
+            "name": "input_1",
+            "shape": [
+              1,
+              3,
+              224,
+              224
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dims": "[(0,1,0),(0,3,0),(0,224,0),(0,224,0)]",
+            "perm": "[0,2,3,1]"
+          },
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NCHW",
+              "name": "input_1",
+              "shape": [
+                1,
+                3,
+                224,
+                224
+              ]
+            }
+          },
+          "op_name": "Transpose",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "input_1_70286",
+            "shape": [
+              1,
+              224,
+              224,
+              3
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "lhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_14_FusedBatchNormV3_model_1_model_conv2d_9_Conv2D1_70129",
+              "shape": [
+                1,
+                28,
+                28,
+                40
+              ]
+            },
+            "rhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_11_FusedBatchNormV3_model_1_model_conv2d_9_Conv2D_model_1_model_conv2d_7_Conv2D1_70124",
+              "shape": [
+                1,
+                28,
+                28,
+                40
+              ]
+            }
+          },
+          "op_name": "AddOp",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_add_1_add_70130",
+            "shape": [
+              1,
+              28,
+              28,
+              40
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "lhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_20_FusedBatchNormV3_model_1_model_conv2d_15_Conv2D_model_1_model_conv2d_13_Conv2D1_70140",
+              "shape": [
+                1,
+                14,
+                14,
+                80
+              ]
+            },
+            "rhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_17_FusedBatchNormV3_model_1_model_conv2d_15_Conv2D_model_1_model_conv2d_11_Conv2D1_70135",
+              "shape": [
+                1,
+                14,
+                14,
+                80
+              ]
+            }
+          },
+          "op_name": "AddOp",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_add_2_add_70141",
+            "shape": [
+              1,
+              14,
+              14,
+              80
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "lhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_23_FusedBatchNormV3_model_1_model_conv2d_15_Conv2D1_70146",
+              "shape": [
+                1,
+                14,
+                14,
+                80
+              ]
+            },
+            "rhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_add_2_add_70141",
+              "shape": [
+                1,
+                14,
+                14,
+                80
+              ]
+            }
+          },
+          "op_name": "AddOp",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_add_3_add_70147",
+            "shape": [
+              1,
+              14,
+              14,
+              80
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "lhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_29_FusedBatchNormV3_model_1_model_conv2d_21_Conv2D_model_1_model_conv2d_19_Conv2D1_70157",
+              "shape": [
+                1,
+                14,
+                14,
+                112
+              ]
+            },
+            "rhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_26_FusedBatchNormV3_model_1_model_conv2d_21_Conv2D_model_1_model_conv2d_17_Conv2D1_70152",
+              "shape": [
+                1,
+                14,
+                14,
+                112
+              ]
+            }
+          },
+          "op_name": "AddOp",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_add_4_add_70158",
+            "shape": [
+              1,
+              14,
+              14,
+              112
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "lhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_32_FusedBatchNormV3_model_1_model_conv2d_21_Conv2D1_70163",
+              "shape": [
+                1,
+                14,
+                14,
+                112
+              ]
+            },
+            "rhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_add_4_add_70158",
+              "shape": [
+                1,
+                14,
+                14,
+                112
+              ]
+            }
+          },
+          "op_name": "AddOp",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_add_5_add_70164",
+            "shape": [
+              1,
+              14,
+              14,
+              112
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "lhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_38_FusedBatchNormV3_model_1_model_conv2d_29_Conv2D_model_1_model_conv2d_25_Conv2D1_70174",
+              "shape": [
+                1,
+                7,
+                7,
+                192
+              ]
+            },
+            "rhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_35_FusedBatchNormV3_model_1_model_conv2d_29_Conv2D_model_1_model_conv2d_23_Conv2D1_70169",
+              "shape": [
+                1,
+                7,
+                7,
+                192
+              ]
+            }
+          },
+          "op_name": "AddOp",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_add_6_add_70175",
+            "shape": [
+              1,
+              7,
+              7,
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "lhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_41_FusedBatchNormV3_model_1_model_conv2d_29_Conv2D_model_1_model_conv2d_27_Conv2D1_70180",
+              "shape": [
+                1,
+                7,
+                7,
+                192
+              ]
+            },
+            "rhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_add_6_add_70175",
+              "shape": [
+                1,
+                7,
+                7,
+                192
+              ]
+            }
+          },
+          "op_name": "AddOp",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_add_7_add_70181",
+            "shape": [
+              1,
+              7,
+              7,
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "lhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_44_FusedBatchNormV3_model_1_model_conv2d_29_Conv2D1_70186",
+              "shape": [
+                1,
+                7,
+                7,
+                192
+              ]
+            },
+            "rhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_add_7_add_70181",
+              "shape": [
+                1,
+                7,
+                7,
+                192
+              ]
+            }
+          },
+          "op_name": "AddOp",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_add_8_add_70187",
+            "shape": [
+              1,
+              7,
+              7,
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {},
+          "input_names": {
+            "lhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_8_FusedBatchNormV3_model_1_model_conv2d_5_Conv2D1_70118",
+              "shape": [
+                1,
+                56,
+                56,
+                24
+              ]
+            },
+            "rhs": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_5_FusedBatchNormV3_model_1_model_conv2d_5_Conv2D_model_1_model_conv2d_3_Conv2D1_70113",
+              "shape": [
+                1,
+                56,
+                56,
+                24
+              ]
+            }
+          },
+          "op_name": "AddOp",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_add_add_70119",
+            "shape": [
+              1,
+              56,
+              56,
+              24
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70024",
+              "shape": [
+                40
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70092",
+              "shape": [
+                40,
+                1,
+                1,
+                144
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__28_0_70123",
+              "shape": [
+                1,
+                28,
+                28,
+                144
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_11_FusedBatchNormV3_model_1_model_conv2d_9_Conv2D_model_1_model_conv2d_7_Conv2D1_70124",
+            "shape": [
+              1,
+              28,
+              28,
+              40
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70020",
+              "shape": [
+                40
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70101",
+              "shape": [
+                40,
+                1,
+                1,
+                240
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__33_0_70128",
+              "shape": [
+                1,
+                28,
+                28,
+                240
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_14_FusedBatchNormV3_model_1_model_conv2d_9_Conv2D1_70129",
+            "shape": [
+              1,
+              28,
+              28,
+              40
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70056",
+              "shape": [
+                80
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70089",
+              "shape": [
+                80,
+                1,
+                1,
+                240
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__38_0_70134",
+              "shape": [
+                1,
+                14,
+                14,
+                240
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_17_FusedBatchNormV3_model_1_model_conv2d_15_Conv2D_model_1_model_conv2d_11_Conv2D1_70135",
+            "shape": [
+              1,
+              14,
+              14,
+              80
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70052",
+              "shape": [
+                80
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70051",
+              "shape": [
+                80,
+                1,
+                1,
+                480
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__43_0_70139",
+              "shape": [
+                1,
+                14,
+                14,
+                480
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_20_FusedBatchNormV3_model_1_model_conv2d_15_Conv2D_model_1_model_conv2d_13_Conv2D1_70140",
+            "shape": [
+              1,
+              14,
+              14,
+              80
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70085",
+              "shape": [
+                80
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70099",
+              "shape": [
+                80,
+                1,
+                1,
+                480
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__48_0_70145",
+              "shape": [
+                1,
+                14,
+                14,
+                480
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_23_FusedBatchNormV3_model_1_model_conv2d_15_Conv2D1_70146",
+            "shape": [
+              1,
+              14,
+              14,
+              80
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70045",
+              "shape": [
+                112
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70083",
+              "shape": [
+                112,
+                1,
+                1,
+                480
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__53_0_70151",
+              "shape": [
+                1,
+                14,
+                14,
+                480
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_26_FusedBatchNormV3_model_1_model_conv2d_21_Conv2D_model_1_model_conv2d_17_Conv2D1_70152",
+            "shape": [
+              1,
+              14,
+              14,
+              112
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70042",
+              "shape": [
+                112
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70081",
+              "shape": [
+                112,
+                1,
+                1,
+                672
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__58_0_70156",
+              "shape": [
+                1,
+                14,
+                14,
+                672
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_29_FusedBatchNormV3_model_1_model_conv2d_21_Conv2D_model_1_model_conv2d_19_Conv2D1_70157",
+            "shape": [
+              1,
+              14,
+              14,
+              112
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70054",
+              "shape": [
+                16
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70087",
+              "shape": [
+                16,
+                1,
+                1,
+                24
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__13_0_70107",
+              "shape": [
+                1,
+                112,
+                112,
+                24
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_2_FusedBatchNormV3_model_1_model_conv2d_1_Conv2D1_70108",
+            "shape": [
+              1,
+              112,
+              112,
+              16
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70037",
+              "shape": [
+                112
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70079",
+              "shape": [
+                112,
+                1,
+                1,
+                672
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__63_0_70162",
+              "shape": [
+                1,
+                14,
+                14,
+                672
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_32_FusedBatchNormV3_model_1_model_conv2d_21_Conv2D1_70163",
+            "shape": [
+              1,
+              14,
+              14,
+              112
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70033",
+              "shape": [
+                192
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70096",
+              "shape": [
+                192,
+                1,
+                1,
+                672
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__68_0_70168",
+              "shape": [
+                1,
+                7,
+                7,
+                672
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_35_FusedBatchNormV3_model_1_model_conv2d_29_Conv2D_model_1_model_conv2d_23_Conv2D1_70169",
+            "shape": [
+              1,
+              7,
+              7,
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70029",
+              "shape": [
+                192
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70093",
+              "shape": [
+                192,
+                1,
+                1,
+                1152
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__73_0_70173",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_38_FusedBatchNormV3_model_1_model_conv2d_29_Conv2D_model_1_model_conv2d_25_Conv2D1_70174",
+            "shape": [
+              1,
+              7,
+              7,
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70017",
+              "shape": [
+                192
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70065",
+              "shape": [
+                192,
+                1,
+                1,
+                1152
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__78_0_70179",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_41_FusedBatchNormV3_model_1_model_conv2d_29_Conv2D_model_1_model_conv2d_27_Conv2D1_70180",
+            "shape": [
+              1,
+              7,
+              7,
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70014",
+              "shape": [
+                192
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70062",
+              "shape": [
+                192,
+                1,
+                1,
+                1152
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__83_0_70185",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_44_FusedBatchNormV3_model_1_model_conv2d_29_Conv2D1_70186",
+            "shape": [
+              1,
+              7,
+              7,
+              192
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70012",
+              "shape": [
+                24
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70091",
+              "shape": [
+                24,
+                1,
+                1,
+                64
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__18_0_70112",
+              "shape": [
+                1,
+                56,
+                56,
+                64
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_5_FusedBatchNormV3_model_1_model_conv2d_5_Conv2D_model_1_model_conv2d_3_Conv2D1_70113",
+            "shape": [
+              1,
+              56,
+              56,
+              24
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70009",
+              "shape": [
+                24
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70060",
+              "shape": [
+                24,
+                1,
+                1,
+                144
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__23_0_70117",
+              "shape": [
+                1,
+                56,
+                56,
+                144
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_batch_normalization_8_FusedBatchNormV3_model_1_model_conv2d_5_Conv2D1_70118",
+            "shape": [
+              1,
+              56,
+              56,
+              24
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "alpha": "1",
+            "beta": "1",
+            "trans_a": "0",
+            "trans_b": "0"
+          },
+          "input_names": {
+            "a": {
+              "dt": "Float32",
+              "layout": "HW",
+              "name": "model_1_model_global_average_pooling2d_Mean_Squeeze__592_0_70194",
+              "shape": [
+                1,
+                1152
+              ]
+            },
+            "b": {
+              "dt": "Float32",
+              "layout": "HW",
+              "name": "FloatVecConstant_70067",
+              "shape": [
+                1152,
+                1
+              ]
+            },
+            "c": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70021",
+              "shape": [
+                1
+              ]
+            }
+          },
+          "op_name": "CanGemm",
+          "output": {
+            "dt": "Float32",
+            "layout": "HW",
+            "name": "model_1_model_conv_handedness_MatMul_model_1_model_conv_handedness_BiasAdd_Gemm__102_0_70196",
+            "shape": [
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "alpha": "1",
+            "beta": "1",
+            "trans_a": "0",
+            "trans_b": "0"
+          },
+          "input_names": {
+            "a": {
+              "dt": "Float32",
+              "layout": "HW",
+              "name": "model_1_model_global_average_pooling2d_Mean_Squeeze__592_0_70194",
+              "shape": [
+                1,
+                1152
+              ]
+            },
+            "b": {
+              "dt": "Float32",
+              "layout": "HW",
+              "name": "FloatVecConstant_70066",
+              "shape": [
+                1152,
+                1
+              ]
+            },
+            "c": {
+              "dt": "Float32",
+              "layout": "x",
+              "name": "FloatVecConstant_70018",
+              "shape": [
+                1
+              ]
+            }
+          },
+          "op_name": "CanGemm",
+          "output": {
+            "dt": "Float32",
+            "layout": "HW",
+            "name": "model_1_model_conv_handflag_MatMul_model_1_model_conv_handflag_BiasAdd_Gemm__101_0_70195",
+            "shape": [
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "kernel_shape": "{{h:7}{w:7}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__88_0_70191",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            }
+          },
+          "op_name": "CanAveragePool",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_global_average_pooling2d_Mean_70192",
+            "shape": [
+              1,
+              1,
+              1,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dims": "[(0,1,0),(0,1,0),(0,1,0),(0,1152,0)]",
+            "perm": "[0,3,1,2]"
+          },
+          "input_names": {
+            "input": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_global_average_pooling2d_Mean_70192",
+              "shape": [
+                1,
+                1,
+                1,
+                1152
+              ]
+            }
+          },
+          "op_name": "Transpose",
+          "output": {
+            "dt": "Float32",
+            "layout": "NCHW",
+            "name": "model_1_model_global_average_pooling2d_Mean_70192_70287",
+            "shape": [
+              1,
+              1152,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "axes": "[2,3]"
+          },
+          "input_names": {
+            "data": {
+              "dt": "Float32",
+              "layout": "NCHW",
+              "name": "model_1_model_global_average_pooling2d_Mean_70192_70287",
+              "shape": [
+                1,
+                1152,
+                1,
+                1
+              ]
+            }
+          },
+          "op_name": "CanSqueeze",
+          "output": {
+            "dt": "Float32",
+            "layout": "HW",
+            "name": "model_1_model_global_average_pooling2d_Mean_Squeeze__592_0_70194",
+            "shape": [
+              1,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70058",
+              "shape": [
+                240
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70006",
+              "shape": [
+                240,
+                1,
+                1,
+                40
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_add_1_add_70130",
+              "shape": [
+                1,
+                28,
+                28,
+                40
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_10_Relu6_model_1_model_batch_normalization_15_FusedBatchNormV3_model_1_model_batch_normalization_16_FusedBatchNormV3_model_1_model_depthwise_conv2d_5_depthwise_model_1_model_conv2d_10_Conv2D_70131",
+            "shape": [
+              1,
+              28,
+              28,
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "240",
+            "kernel_shape": "{{h:3}{w:3}}",
+            "padding": "{{h_after:1}{h_before:0}{w_after:1}{w_before:0}}",
+            "strides": "{{h:2}{w:2}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70057",
+              "shape": [
+                240
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70097",
+              "shape": [
+                1,
+                3,
+                3,
+                240
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__36_0_70132",
+              "shape": [
+                1,
+                28,
+                28,
+                240
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_11_Relu6_model_1_model_batch_normalization_16_FusedBatchNormV3_model_1_model_depthwise_conv2d_5_depthwise_70133",
+            "shape": [
+              1,
+              14,
+              14,
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70055",
+              "shape": [
+                480
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70059",
+              "shape": [
+                480,
+                1,
+                1,
+                80
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_17_FusedBatchNormV3_model_1_model_conv2d_15_Conv2D_model_1_model_conv2d_11_Conv2D1_70135",
+              "shape": [
+                1,
+                14,
+                14,
+                80
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_12_Relu6_model_1_model_batch_normalization_18_FusedBatchNormV3_model_1_model_batch_normalization_25_FusedBatchNormV3_model_1_model_depthwise_conv2d_8_depthwise_model_1_model_conv2d_12_Conv2D_70136",
+            "shape": [
+              1,
+              14,
+              14,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "480",
+            "kernel_shape": "{{h:3}{w:3}}",
+            "padding": "{{h_after:1}{h_before:1}{w_after:1}{w_before:1}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70088",
+              "shape": [
+                480
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70076",
+              "shape": [
+                1,
+                3,
+                3,
+                480
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__41_0_70137",
+              "shape": [
+                1,
+                14,
+                14,
+                480
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_13_Relu6_model_1_model_batch_normalization_19_FusedBatchNormV3_model_1_model_batch_normalization_25_FusedBatchNormV3_model_1_model_depthwise_conv2d_8_depthwise_model_1_model_depthwise_conv2d_6_depthwise_70138",
+            "shape": [
+              1,
+              14,
+              14,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70086",
+              "shape": [
+                480
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70005",
+              "shape": [
+                480,
+                1,
+                1,
+                80
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_add_2_add_70141",
+              "shape": [
+                1,
+                14,
+                14,
+                80
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_14_Relu6_model_1_model_batch_normalization_21_FusedBatchNormV3_model_1_model_batch_normalization_25_FusedBatchNormV3_model_1_model_depthwise_conv2d_8_depthwise_model_1_model_conv2d_14_Conv2D_70142",
+            "shape": [
+              1,
+              14,
+              14,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "480",
+            "kernel_shape": "{{h:3}{w:3}}",
+            "padding": "{{h_after:1}{h_before:1}{w_after:1}{w_before:1}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70050",
+              "shape": [
+                480
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70075",
+              "shape": [
+                1,
+                3,
+                3,
+                480
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__46_0_70143",
+              "shape": [
+                1,
+                14,
+                14,
+                480
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_15_Relu6_model_1_model_batch_normalization_22_FusedBatchNormV3_model_1_model_batch_normalization_25_FusedBatchNormV3_model_1_model_depthwise_conv2d_8_depthwise_model_1_model_depthwise_conv2d_7_depthwise_70144",
+            "shape": [
+              1,
+              14,
+              14,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70047",
+              "shape": [
+                480
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70004",
+              "shape": [
+                480,
+                1,
+                1,
+                80
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_add_3_add_70147",
+              "shape": [
+                1,
+                14,
+                14,
+                80
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_16_Relu6_model_1_model_batch_normalization_24_FusedBatchNormV3_model_1_model_batch_normalization_25_FusedBatchNormV3_model_1_model_depthwise_conv2d_8_depthwise_model_1_model_conv2d_16_Conv2D_70148",
+            "shape": [
+              1,
+              14,
+              14,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "480",
+            "kernel_shape": "{{h:5}{w:5}}",
+            "padding": "{{h_after:2}{h_before:2}{w_after:2}{w_before:2}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70084",
+              "shape": [
+                480
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70074",
+              "shape": [
+                1,
+                5,
+                5,
+                480
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__51_0_70149",
+              "shape": [
+                1,
+                14,
+                14,
+                480
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_17_Relu6_model_1_model_batch_normalization_25_FusedBatchNormV3_model_1_model_depthwise_conv2d_8_depthwise_70150",
+            "shape": [
+              1,
+              14,
+              14,
+              480
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70082",
+              "shape": [
+                672
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70003",
+              "shape": [
+                672,
+                1,
+                1,
+                112
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_26_FusedBatchNormV3_model_1_model_conv2d_21_Conv2D_model_1_model_conv2d_17_Conv2D1_70152",
+              "shape": [
+                1,
+                14,
+                14,
+                112
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_18_Relu6_model_1_model_batch_normalization_27_FusedBatchNormV3_model_1_model_batch_normalization_34_FusedBatchNormV3_model_1_model_depthwise_conv2d_11_depthwise_model_1_model_conv2d_18_Conv2D_70153",
+            "shape": [
+              1,
+              14,
+              14,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "672",
+            "kernel_shape": "{{h:5}{w:5}}",
+            "padding": "{{h_after:2}{h_before:2}{w_after:2}{w_before:2}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70043",
+              "shape": [
+                672
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70073",
+              "shape": [
+                1,
+                5,
+                5,
+                672
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__56_0_70154",
+              "shape": [
+                1,
+                14,
+                14,
+                672
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_19_Relu6_model_1_model_batch_normalization_28_FusedBatchNormV3_model_1_model_batch_normalization_34_FusedBatchNormV3_model_1_model_depthwise_conv2d_11_depthwise_model_1_model_depthwise_conv2d_9_depthwise_70155",
+            "shape": [
+              1,
+              14,
+              14,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "24",
+            "kernel_shape": "{{h:3}{w:3}}",
+            "padding": "{{h_after:1}{h_before:1}{w_after:1}{w_before:1}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70028",
+              "shape": [
+                24
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70103",
+              "shape": [
+                1,
+                3,
+                3,
+                24
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__11_0_70105",
+              "shape": [
+                1,
+                112,
+                112,
+                24
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_1_Relu6_model_1_model_batch_normalization_1_FusedBatchNormV3_model_1_model_depthwise_conv2d_depthwise_model_1_model_conv2d_5_Conv2D_70106",
+            "shape": [
+              1,
+              112,
+              112,
+              24
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70040",
+              "shape": [
+                672
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70090",
+              "shape": [
+                672,
+                1,
+                1,
+                112
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_add_4_add_70158",
+              "shape": [
+                1,
+                14,
+                14,
+                112
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_20_Relu6_model_1_model_batch_normalization_30_FusedBatchNormV3_model_1_model_batch_normalization_34_FusedBatchNormV3_model_1_model_depthwise_conv2d_11_depthwise_model_1_model_conv2d_20_Conv2D_70159",
+            "shape": [
+              1,
+              14,
+              14,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "672",
+            "kernel_shape": "{{h:5}{w:5}}",
+            "padding": "{{h_after:2}{h_before:2}{w_after:2}{w_before:2}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70038",
+              "shape": [
+                672
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70072",
+              "shape": [
+                1,
+                5,
+                5,
+                672
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__61_0_70160",
+              "shape": [
+                1,
+                14,
+                14,
+                672
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_21_Relu6_model_1_model_batch_normalization_31_FusedBatchNormV3_model_1_model_depthwise_conv2d_10_depthwise_model_1_model_depthwise_conv2d_11_depthwise_70161",
+            "shape": [
+              1,
+              14,
+              14,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70036",
+              "shape": [
+                672
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70053",
+              "shape": [
+                672,
+                1,
+                1,
+                112
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_add_5_add_70164",
+              "shape": [
+                1,
+                14,
+                14,
+                112
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_22_Relu6_model_1_model_batch_normalization_33_FusedBatchNormV3_model_1_model_batch_normalization_34_FusedBatchNormV3_model_1_model_depthwise_conv2d_11_depthwise_model_1_model_conv2d_22_Conv2D_70165",
+            "shape": [
+              1,
+              14,
+              14,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "672",
+            "kernel_shape": "{{h:5}{w:5}}",
+            "padding": "{{h_after:2}{h_before:1}{w_after:2}{w_before:1}}",
+            "strides": "{{h:2}{w:2}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70035",
+              "shape": [
+                672
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70071",
+              "shape": [
+                1,
+                5,
+                5,
+                672
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__66_0_70166",
+              "shape": [
+                1,
+                14,
+                14,
+                672
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_23_Relu6_model_1_model_batch_normalization_34_FusedBatchNormV3_model_1_model_depthwise_conv2d_11_depthwise_70167",
+            "shape": [
+              1,
+              7,
+              7,
+              672
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70032",
+              "shape": [
+                1152
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70049",
+              "shape": [
+                1152,
+                1,
+                1,
+                192
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_35_FusedBatchNormV3_model_1_model_conv2d_29_Conv2D_model_1_model_conv2d_23_Conv2D1_70169",
+              "shape": [
+                1,
+                7,
+                7,
+                192
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_24_Relu6_model_1_model_batch_normalization_36_FusedBatchNormV3_model_1_model_batch_normalization_46_FusedBatchNormV3_model_1_model_depthwise_conv2d_15_depthwise_model_1_model_conv2d_24_Conv2D_70170",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1152",
+            "kernel_shape": "{{h:5}{w:5}}",
+            "padding": "{{h_after:2}{h_before:2}{w_after:2}{w_before:2}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70094",
+              "shape": [
+                1152
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70095",
+              "shape": [
+                1,
+                5,
+                5,
+                1152
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__71_0_70171",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_25_Relu6_model_1_model_batch_normalization_37_FusedBatchNormV3_model_1_model_depthwise_conv2d_12_depthwise_model_1_model_depthwise_conv2d_15_depthwise_70172",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70027",
+              "shape": [
+                1152
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70046",
+              "shape": [
+                1152,
+                1,
+                1,
+                192
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_add_6_add_70175",
+              "shape": [
+                1,
+                7,
+                7,
+                192
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_26_Relu6_model_1_model_batch_normalization_39_FusedBatchNormV3_model_1_model_batch_normalization_46_FusedBatchNormV3_model_1_model_depthwise_conv2d_15_depthwise_model_1_model_conv2d_26_Conv2D_70176",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1152",
+            "kernel_shape": "{{h:5}{w:5}}",
+            "padding": "{{h_after:2}{h_before:2}{w_after:2}{w_before:2}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70019",
+              "shape": [
+                1152
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70070",
+              "shape": [
+                1,
+                5,
+                5,
+                1152
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__76_0_70177",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_27_Relu6_model_1_model_batch_normalization_40_FusedBatchNormV3_model_1_model_depthwise_conv2d_13_depthwise_model_1_model_depthwise_conv2d_15_depthwise_70178",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70016",
+              "shape": [
+                1152
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70044",
+              "shape": [
+                1152,
+                1,
+                1,
+                192
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_add_7_add_70181",
+              "shape": [
+                1,
+                7,
+                7,
+                192
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_28_Relu6_model_1_model_batch_normalization_42_FusedBatchNormV3_model_1_model_batch_normalization_46_FusedBatchNormV3_model_1_model_depthwise_conv2d_15_depthwise_model_1_model_conv2d_28_Conv2D_70182",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1152",
+            "kernel_shape": "{{h:5}{w:5}}",
+            "padding": "{{h_after:2}{h_before:2}{w_after:2}{w_before:2}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70015",
+              "shape": [
+                1152
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70069",
+              "shape": [
+                1,
+                5,
+                5,
+                1152
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__81_0_70183",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_29_Relu6_model_1_model_batch_normalization_43_FusedBatchNormV3_model_1_model_depthwise_conv2d_14_depthwise_model_1_model_depthwise_conv2d_15_depthwise_70184",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70080",
+              "shape": [
+                64
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70002",
+              "shape": [
+                64,
+                1,
+                1,
+                16
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_2_FusedBatchNormV3_model_1_model_conv2d_1_Conv2D1_70108",
+              "shape": [
+                1,
+                112,
+                112,
+                16
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_2_Relu6_model_1_model_batch_normalization_3_FusedBatchNormV3_model_1_model_batch_normalization_4_FusedBatchNormV3_model_1_model_depthwise_conv2d_1_depthwise_model_1_model_conv2d_2_Conv2D_70109",
+            "shape": [
+              1,
+              112,
+              112,
+              64
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70013",
+              "shape": [
+                1152
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70041",
+              "shape": [
+                1152,
+                1,
+                1,
+                192
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_add_8_add_70187",
+              "shape": [
+                1,
+                7,
+                7,
+                192
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_30_Relu6_model_1_model_batch_normalization_45_FusedBatchNormV3_model_1_model_batch_normalization_46_FusedBatchNormV3_model_1_model_depthwise_conv2d_15_depthwise_model_1_model_conv2d_30_Conv2D_70188",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1152",
+            "kernel_shape": "{{h:3}{w:3}}",
+            "padding": "{{h_after:1}{h_before:1}{w_after:1}{w_before:1}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70061",
+              "shape": [
+                1152
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70031",
+              "shape": [
+                1,
+                3,
+                3,
+                1152
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__86_0_70189",
+              "shape": [
+                1,
+                7,
+                7,
+                1152
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_31_Relu6_model_1_model_batch_normalization_46_FusedBatchNormV3_model_1_model_depthwise_conv2d_15_depthwise_70190",
+            "shape": [
+              1,
+              7,
+              7,
+              1152
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "64",
+            "kernel_shape": "{{h:3}{w:3}}",
+            "padding": "{{h_after:1}{h_before:0}{w_after:1}{w_before:0}}",
+            "strides": "{{h:2}{w:2}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70025",
+              "shape": [
+                64
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70102",
+              "shape": [
+                1,
+                3,
+                3,
+                64
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__16_0_70110",
+              "shape": [
+                1,
+                112,
+                112,
+                64
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_3_Relu6_model_1_model_batch_normalization_4_FusedBatchNormV3_model_1_model_depthwise_conv2d_1_depthwise_70111",
+            "shape": [
+              1,
+              56,
+              56,
+              64
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70011",
+              "shape": [
+                144
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70039",
+              "shape": [
+                144,
+                1,
+                1,
+                24
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_5_FusedBatchNormV3_model_1_model_conv2d_5_Conv2D_model_1_model_conv2d_3_Conv2D1_70113",
+              "shape": [
+                1,
+                56,
+                56,
+                24
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_4_Relu6_model_1_model_batch_normalization_6_FusedBatchNormV3_model_1_model_batch_normalization_10_FusedBatchNormV3_model_1_model_depthwise_conv2d_3_depthwise_model_1_model_conv2d_4_Conv2D_70114",
+            "shape": [
+              1,
+              56,
+              56,
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "144",
+            "kernel_shape": "{{h:3}{w:3}}",
+            "padding": "{{h_after:1}{h_before:1}{w_after:1}{w_before:1}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70010",
+              "shape": [
+                144
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70078",
+              "shape": [
+                1,
+                3,
+                3,
+                144
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__21_0_70115",
+              "shape": [
+                1,
+                56,
+                56,
+                144
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_5_Relu6_model_1_model_batch_normalization_7_FusedBatchNormV3_model_1_model_batch_normalization_10_FusedBatchNormV3_model_1_model_depthwise_conv2d_3_depthwise_model_1_model_depthwise_conv2d_2_depthwise_70116",
+            "shape": [
+              1,
+              56,
+              56,
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70008",
+              "shape": [
+                144
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70034",
+              "shape": [
+                144,
+                1,
+                1,
+                24
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_add_add_70119",
+              "shape": [
+                1,
+                56,
+                56,
+                24
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_6_Relu6_model_1_model_batch_normalization_9_FusedBatchNormV3_model_1_model_batch_normalization_10_FusedBatchNormV3_model_1_model_depthwise_conv2d_3_depthwise_model_1_model_conv2d_6_Conv2D_70120",
+            "shape": [
+              1,
+              56,
+              56,
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "144",
+            "kernel_shape": "{{h:5}{w:5}}",
+            "padding": "{{h_after:2}{h_before:1}{w_after:2}{w_before:1}}",
+            "strides": "{{h:2}{w:2}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70026",
+              "shape": [
+                144
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70098",
+              "shape": [
+                1,
+                5,
+                5,
+                144
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__26_0_70121",
+              "shape": [
+                1,
+                56,
+                56,
+                144
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_7_Relu6_model_1_model_batch_normalization_10_FusedBatchNormV3_model_1_model_depthwise_conv2d_3_depthwise_70122",
+            "shape": [
+              1,
+              28,
+              28,
+              144
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:1}{w:1}}",
+            "padding": "{{h_after:0}{h_before:0}{w_after:0}{w_before:0}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70023",
+              "shape": [
+                240
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70030",
+              "shape": [
+                240,
+                1,
+                1,
+                40
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "model_1_model_batch_normalization_11_FusedBatchNormV3_model_1_model_conv2d_9_Conv2D_model_1_model_conv2d_7_Conv2D1_70124",
+              "shape": [
+                1,
+                28,
+                28,
+                40
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_8_Relu6_model_1_model_batch_normalization_12_FusedBatchNormV3_model_1_model_batch_normalization_16_FusedBatchNormV3_model_1_model_depthwise_conv2d_5_depthwise_model_1_model_conv2d_8_Conv2D_70125",
+            "shape": [
+              1,
+              28,
+              28,
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "240",
+            "kernel_shape": "{{h:5}{w:5}}",
+            "padding": "{{h_after:2}{h_before:2}{w_after:2}{w_before:2}}",
+            "strides": "{{h:1}{w:1}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70022",
+              "shape": [
+                240
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70077",
+              "shape": [
+                1,
+                5,
+                5,
+                240
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "Relu6__31_0_70126",
+              "shape": [
+                1,
+                28,
+                28,
+                240
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_9_Relu6_model_1_model_batch_normalization_13_FusedBatchNormV3_model_1_model_batch_normalization_16_FusedBatchNormV3_model_1_model_depthwise_conv2d_5_depthwise_model_1_model_depthwise_conv2d_4_depthwise_70127",
+            "shape": [
+              1,
+              28,
+              28,
+              240
+            ]
+          }
+        },
+        {
+          "attributes": {
+            "dilations": "{{h:1}{w:1}}",
+            "groups": "1",
+            "kernel_shape": "{{h:3}{w:3}}",
+            "padding": "{{h_after:1}{h_before:0}{w_after:1}{w_before:0}}",
+            "strides": "{{h:2}{w:2}}"
+          },
+          "input_names": {
+            "b": {
+              "dt": "Float32",
+              "layout": "C",
+              "name": "FloatVecConstant_70068",
+              "shape": [
+                24
+              ]
+            },
+            "w": {
+              "dt": "Float32",
+              "layout": "OHWI",
+              "name": "FloatVecConstant_70007",
+              "shape": [
+                24,
+                3,
+                3,
+                3
+              ]
+            },
+            "x": {
+              "dt": "Float32",
+              "layout": "NHWC",
+              "name": "input_1_70286",
+              "shape": [
+                1,
+                224,
+                224,
+                3
+              ]
+            }
+          },
+          "op_name": "CanConv",
+          "output": {
+            "dt": "Float32",
+            "layout": "NHWC",
+            "name": "model_1_model_re_lu_Relu6_model_1_model_batch_normalization_FusedBatchNormV3_model_1_model_batch_normalization_1_FusedBatchNormV3_model_1_model_depthwise_conv2d_depthwise_model_1_model_conv2d_5_Conv2D_model_1_model_conv2d_Conv2D_70104",
+            "shape": [
+              1,
+              112,
+              112,
+              24
+            ]
+          }
+        }
+      ],
+      "subgraph_name": "sub_0",
+      "target_name": "CPU"
+    }
+  ]
+}

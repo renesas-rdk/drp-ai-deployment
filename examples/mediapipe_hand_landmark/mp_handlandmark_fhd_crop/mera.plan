@@ -1,0 +1,132 @@
+{
+  "execution": {
+    "stages": [
+      [
+        [
+          [
+            {
+              "backend": "drp_tvm",
+              "binaries_location": "sub_0000__CPU_DRP_TVM",
+              "name": "sub_0000"
+            },
+            {
+              "input_buffers": {
+                "input_1": 0
+              },
+              "input_order": [
+                "input_1"
+              ],
+              "output_buffers": {
+                "Identity_1_70200": 2,
+                "Identity_2_70199": 3,
+                "Identity_3_70198": 4,
+                "Identity_70197": 1
+              },
+              "output_order": [
+                "Identity_70197",
+                "Identity_1_70200",
+                "Identity_2_70199",
+                "Identity_3_70198"
+              ]
+            }
+          ]
+        ]
+      ]
+    ]
+  },
+  "memory": {
+    "buffers": [
+      {
+        "alignment": 256,
+        "alloc_mode": "linux_malloc",
+        "bytes_size": 602112,
+        "data_type": "float32",
+        "name": "input_1",
+        "offset": 0,
+        "shape": [
+          1,
+          3,
+          224,
+          224
+        ],
+        "size": 150528
+      },
+      {
+        "alignment": 256,
+        "alloc_mode": "linux_malloc",
+        "bytes_size": 126,
+        "data_type": "float16",
+        "name": "Identity_70197",
+        "offset": 0,
+        "shape": [
+          1,
+          63
+        ],
+        "size": 63
+      },
+      {
+        "alignment": 256,
+        "alloc_mode": "linux_malloc",
+        "bytes_size": 2,
+        "data_type": "float16",
+        "name": "Identity_1_70200",
+        "offset": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "size": 1
+      },
+      {
+        "alignment": 256,
+        "alloc_mode": "linux_malloc",
+        "bytes_size": 2,
+        "data_type": "float16",
+        "name": "Identity_2_70199",
+        "offset": 0,
+        "shape": [
+          1,
+          1
+        ],
+        "size": 1
+      },
+      {
+        "alignment": 256,
+        "alloc_mode": "linux_malloc",
+        "bytes_size": 126,
+        "data_type": "float16",
+        "name": "Identity_3_70198",
+        "offset": 0,
+        "shape": [
+          1,
+          63
+        ],
+        "size": 63
+      }
+    ],
+    "input_buffers": [
+      [
+        "input_1",
+        0
+      ]
+    ],
+    "output_buffers": [
+      [
+        "Identity_70197",
+        1
+      ],
+      [
+        "Identity_1_70200",
+        2
+      ],
+      [
+        "Identity_2_70199",
+        3
+      ],
+      [
+        "Identity_3_70198",
+        4
+      ]
+    ]
+  }
+}

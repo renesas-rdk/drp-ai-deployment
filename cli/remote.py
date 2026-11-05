@@ -18,6 +18,7 @@ REPO_SYNC_EXCLUDES = (
     "__pycache__/",
     "reports/",
     "datasets_ground_truth/",
+    "examples/",
     f"{RUNS_DIR}/",
 )
 
@@ -111,7 +112,7 @@ def sync_repository(
     board: BoardConfig, repo_root: Path, *, verbose: bool = False
 ) -> str:
     """Mirror the repository to <workspace>/drp-ai-deployment/, with --delete.
-    Ground truth and reports stay host-only and are excluded."""
+    Ground truth, reports, and bundled example models stay host-only and are excluded."""
     remote_path = f"{board.workspace}/drp-ai-deployment/"
     args = (
         ["--delete"]

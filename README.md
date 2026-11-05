@@ -102,11 +102,8 @@ Record the environment's absolute path, for example `/home/ubuntu/drpai_ws/.venv
 ├── drp-ai-deployment/             mirrored repository
 ├── .venv/                         virtual environment
 ├── *.whl                          MERA / TVM wheels
-├── mp_handlandmark_fhd_crop/      compiled model deployments
-├── hrnetv2_hands_fhd_crop/
-├── yolox_hand_fhd_crop/
-├── yolov8_rps/
-└── yolov8n_obb_soft_objects/
+├── mp_handlandmark_fhd_crop/      compiled model folders, one per configured model
+└── <your_model>/
 ```
 
 Only the virtual environment and the vendor wheels need to be prepared by hand. The
@@ -117,6 +114,10 @@ Compiled model folders are produced off-line by the DRP-AI TVM toolchain; compil
 out of scope for this tool. See [DRP-AI TVM](https://github.com/renesas-rz/rzv_drp-ai_tvm).
 
 ## Quick Start
+
+`settings.json` runs the bundled MediaPipe Hand Landmark model,
+[`examples/mediapipe_hand_landmark/`](examples/mediapipe_hand_landmark/), against its
+ground-truth dataset. Run it to check the tool on your board before you add your own models.
 
 ```bash
 # 1. Describe the board and models
@@ -137,7 +138,7 @@ Selecting less than everything:
 ```bash
 python3 drpai.py --mode detection        # model output on images only
 python3 drpai.py --mode evaluation       # accuracy and performance reports only
-python3 drpai.py --run mediapipe_eval    # one configured run
+python3 drpai.py --run mediapipe         # one configured run
 python3 drpai.py --list                  # what is configured
 ```
 
@@ -147,6 +148,7 @@ python3 drpai.py --list                  # what is configured
 drp-ai-deployment/
 ├── drpai.py                  host entry point
 ├── settings.json             board and run configuration
+├── LICENSE                   Apache License 2.0
 ├── models_config.yaml        per-model label maps and tuning
 ├── cli/                      host orchestrator
 ├── apps/
@@ -156,6 +158,11 @@ drp-ai-deployment/
 ├── evaluation/               matching, metrics, report writers
 ├── profiling/                latency, CPU and memory reporting
 ├── datasets_ground_truth/    ground-truth datasets per model
+├── examples/                 bundled compiled example model
 ├── scripts/                  dataset preparation
 └── docs/                     usage, contracts, architecture
 ```
+
+## License
+
+DRP-AI Deployment is licensed under the [Apache License 2.0](LICENSE).

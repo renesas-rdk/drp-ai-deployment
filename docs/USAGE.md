@@ -86,9 +86,9 @@ It has three top-level keys: `board`, `defaults` and `runs`.
     {
       "name": "mediapipe_eval",
       "model": "mediapipe",
-      "model_path": "../mp_handlandmark_fhd_crop",
+      "model_path": "examples/mediapipe_hand_landmark/mp_handlandmark_fhd_crop",
       "detection": {
-        "images": ["../test_image/hand_2.jpg"]
+        "images": ["datasets_ground_truth/mediapipe_hand_keypoints/images/IMG_00000002.jpg"]
       },
       "evaluation": {
         "dataset": "datasets_ground_truth/mediapipe_hand_keypoints"
@@ -98,9 +98,9 @@ It has three top-level keys: `board`, `defaults` and `runs`.
       "name": "yolox_eval",
       "model": "yolox",
       "model_key": "yolox_hand",
-      "model_path": "../yolox_hand_fhd_crop",
+      "model_path": "<path-to>/rzv_object_detection/config/models/yolox_hand",
       "detection": {
-        "images": ["../test_image/hand_2.jpg"]
+        "images": ["datasets_ground_truth/yolox_hand_bbox/images/IMG_00000002.jpg"]
       },
       "evaluation": {
         "dataset": "datasets_ground_truth/yolox_hand_bbox",
@@ -298,14 +298,28 @@ python3 drpai.py --dry-run --verbose
 Each block is a `runs` entry. Add it to `settings.json` and select it with
 `--run <name>`.
 
+The following table shows the RZ/V2H-RDK model zoo repository that publishes each compiled
+model. To use a model, clone its repository and replace `<path-to>` in `model_path` with
+the directory that contains the clone. The MediaPipe example uses the copy of the MediaPipe
+model that this repository bundles in `examples/mediapipe_hand_landmark/`, so it needs no
+clone.
+
+| Model | Source repository | Folder |
+| --- | --- | --- |
+| MediaPipe hand landmarks | [`rzv_pose_estimation`](https://github.com/renesas-rdk/rzv_pose_estimation) | `config/models/mediapipe_hand_landmark/` |
+| HRNetV2 hand keypoints | [`rzv_pose_estimation`](https://github.com/renesas-rdk/rzv_pose_estimation) | `config/models/hrnetv2_hand_landmark/` |
+| YOLOX hand detection | [`rzv_object_detection`](https://github.com/renesas-rdk/rzv_object_detection) | `config/models/yolox_hand/` |
+| YOLOv8 rock-paper-scissors | [`rzv_object_detection`](https://github.com/renesas-rdk/rzv_object_detection) | `config/models/yolov8n_rps/` |
+| YOLOv8 OBB soft objects | [`rzv_soft_objects_detection`](https://github.com/renesas-rdk/rzv_soft_objects_detection) | `config/models/yolov8n_obb_soft_objects/` |
+
 **MediaPipe hand landmarks**: `keypoint_2d`
 
 ```jsonc
 {
   "name": "mediapipe_eval",
   "model": "mediapipe",
-  "model_path": "../mp_handlandmark_fhd_crop",
-  "detection": { "images": ["../test_image/hand_2.jpg"] },
+  "model_path": "examples/mediapipe_hand_landmark/mp_handlandmark_fhd_crop",
+  "detection": { "images": ["datasets_ground_truth/mediapipe_hand_keypoints/images/IMG_00000002.jpg"] },
   "evaluation": { "dataset": "datasets_ground_truth/mediapipe_hand_keypoints" }
 }
 ```
@@ -316,7 +330,7 @@ Each block is a `runs` entry. Add it to `settings.json` and select it with
 {
   "name": "hrnetv2_eval",
   "model": "hrnetv2",
-  "model_path": "../hrnetv2_hands_fhd_crop",
+  "model_path": "<path-to>/rzv_pose_estimation/config/models/hrnetv2_hand_landmark",
   "evaluation": { "dataset": "datasets_ground_truth/hrnetv2_hand_keypoints" }
 }
 ```
@@ -328,7 +342,7 @@ Each block is a `runs` entry. Add it to `settings.json` and select it with
   "name": "yolox_eval",
   "model": "yolox",
   "model_key": "yolox_hand",
-  "model_path": "../yolox_hand_fhd_crop",
+  "model_path": "<path-to>/rzv_object_detection/config/models/yolox_hand",
   "evaluation": { "dataset": "datasets_ground_truth/yolox_hand_bbox" }
 }
 ```
@@ -340,7 +354,7 @@ Each block is a `runs` entry. Add it to `settings.json` and select it with
   "name": "yolov8_rps_eval",
   "model": "yolov8_detect",
   "model_key": "yolov8_rps",
-  "model_path": "../yolov8_rps",
+  "model_path": "<path-to>/rzv_object_detection/config/models/yolov8n_rps",
   "evaluation": { "dataset": "datasets_ground_truth/yolov8_rps" }
 }
 ```
@@ -352,7 +366,7 @@ Each block is a `runs` entry. Add it to `settings.json` and select it with
   "name": "yolov8_obb_eval",
   "model": "yolov8_obb",
   "model_key": "yolov8n_obb_soft_objects",
-  "model_path": "../yolov8n_obb_soft_objects",
+  "model_path": "<path-to>/rzv_soft_objects_detection/config/models/yolov8n_obb_soft_objects",
   "evaluation": { "dataset": "datasets_ground_truth/yolov8_obb_soft_objects" }
 }
 ```
