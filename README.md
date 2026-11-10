@@ -166,3 +166,6 @@ drp-ai-deployment/
 ## License
 
 DRP-AI Deployment is licensed under the [Apache License 2.0](LICENSE).
+
+The post-processing code in `drpai/models/` targets third-party models that have
+their own licenses. See [drpai/models/LICENSE.md](drpai/models/LICENSE.md).
