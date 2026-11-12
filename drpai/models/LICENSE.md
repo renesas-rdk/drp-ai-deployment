@@ -1,6 +1,6 @@
 # Model Licenses
 
-The code in this directory is licensed under Apache-2.0 (see the root [LICENSE](../../LICENSE)).
+The code in this directory is licensed under AGPL-3.0 (see the root [LICENSE](../../LICENSE)).
 The original models it targets are distributed under their own licenses.
 Check the license of the original model before you use or redistribute the model.
 

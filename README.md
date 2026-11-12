@@ -148,7 +148,7 @@ python3 drpai.py --list                  # what is configured
 drp-ai-deployment/
 ├── drpai.py                  host entry point
 ├── settings.json             board and run configuration
-├── LICENSE                   Apache License 2.0
+├── LICENSE                   GNU AGPL v3.0
 ├── models_config.yaml        per-model label maps and tuning
 ├── cli/                      host orchestrator
 ├── apps/
@@ -165,7 +165,7 @@ drp-ai-deployment/
 
 ## License
 
-DRP-AI Deployment is licensed under the [Apache License 2.0](LICENSE).
+DRP-AI Deployment is licensed under the [GNU Affero General Public License v3.0](LICENSE).
 
 The post-processing code in `drpai/models/` targets third-party models that have
 their own licenses. See [drpai/models/LICENSE.md](drpai/models/LICENSE.md).
