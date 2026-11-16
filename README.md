@@ -53,8 +53,21 @@ git clone https://github.com/renesas-rdk/drp-ai-deployment.git
 cd drp-ai-deployment
 ```
 
-Then create `settings.json` describing your board and models; see
-[`docs/USAGE.md` §2](docs/USAGE.md#2-settings-file).
+The bundled `settings.json` logs in to the board with a password that it reads from the
+`BOARD_PASSWORD` environment variable (`"password_env": "BOARD_PASSWORD"`). Install `sshpass`
+and export the variable in the terminal that runs the tool:
+
+```bash
+sudo apt install -y sshpass
+export BOARD_PASSWORD='<board_password>'
+```
+
+`password_env` holds the name of the variable, not the password. Do not put the `export` line
+in `~/.bashrc` only: on Ubuntu, `~/.bashrc` returns early for non-interactive shells, so scripts
+and IDE tasks do not see the variable. To use key-based login instead, run
+`ssh-copy-id <user>@<board_ip>` and remove `password_env` from `settings.json`.
+
+To describe your own board and models, see [`docs/USAGE.md` §2](docs/USAGE.md#2-settings-file).
 
 ### RZ/V2H-RDK Board
 

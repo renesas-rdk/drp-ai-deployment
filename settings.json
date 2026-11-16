@@ -4,6 +4,7 @@
   "board": {
     "host": "10.5.5.111",
     "user": "ubuntu",
+    "password_env": "BOARD_PASSWORD",
     "workspace": "/home/ubuntu/drpai_ws",
     "venv": "/home/ubuntu/drpai_ws/.venv"
   },
