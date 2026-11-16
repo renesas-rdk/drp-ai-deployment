@@ -10,6 +10,7 @@ from typing import Any
 PREDICTION_SCHEMA_VERSION = "drpai_embedded_prediction"
 PROFILE_SCHEMA_VERSION = "drpai_model_profiling_v1"
 LATENCY_FIELDS = ("preprocess", "inference", "postprocess", "total")
+WORKER_CPU_NORMALIZATIONS = frozenset({"all_cores", "single_core_equivalent"})
 SESSION_MEMORY_FIELDS = (
     "worker_baseline_rss",
     "worker_after_model_load_rss",
@@ -145,7 +146,6 @@ def _validate_profile(prediction_set: dict[str, Any], prediction_ids: set[str]) 
     expected_measurement = {
         "cpu_window": "preprocess_inference_postprocess",
         "memory_window": "worker_session_including_model_load",
-        "worker_cpu_normalization": "single_core_equivalent",
         "board_cpu_normalization": "all_cores",
     }
     for field, expected in expected_measurement.items():
@@ -158,6 +158,10 @@ def _validate_profile(prediction_set: dict[str, Any], prediction_ids: set[str]) 
     if sample_interval <= 0.0:
         raise ProfilingError("profiling.measurement.board_memory_sample_interval_ms must be > 0")
     _positive_integer(measurement.get("board_cpu_count"), "profiling.measurement.board_cpu_count")
+    if measurement.get("worker_cpu_normalization") not in WORKER_CPU_NORMALIZATIONS:
+        raise ProfilingError(
+            f"profiling.measurement.worker_cpu_normalization must be one of {sorted(WORKER_CPU_NORMALIZATIONS)}"
+        )
 
     session_memory = profile.get("session_memory_mib")
     if not isinstance(session_memory, dict):
@@ -212,6 +216,11 @@ def build_profile_report(
 
     prediction_ids = {str(entry["prediction_id"]) for entry in entries}
     profile, profile_by_id = _validate_profile(prediction_set, prediction_ids)
+    measurement = dict(profile["measurement"])
+    worker_cpu_scale = 1.0
+    if measurement["worker_cpu_normalization"] == "single_core_equivalent":
+        worker_cpu_scale = 1.0 / int(measurement["board_cpu_count"])
+        measurement["worker_cpu_normalization"] = "all_cores"
     rows: list[dict[str, Any]] = []
     for index, entry in enumerate(entries):
         prediction_id = str(entry["prediction_id"])
@@ -227,7 +236,7 @@ def build_profile_report(
                 "postprocess_ms": float(latency["postprocess"]),
                 "total_ms": total_ms,
                 "effective_fps": 0.0 if total_ms <= 0.0 else 1000.0 / total_ms,
-                "worker_cpu_percent": float(sample["worker_cpu_percent"]),
+                "worker_cpu_percent": min(100.0, float(sample["worker_cpu_percent"]) * worker_cpu_scale),
                 "board_cpu_percent": float(sample["board_cpu_percent"]),
                 "worker_rss_mib": float(sample["worker_rss_mib"]),
                 "board_memory_used_mib": float(sample["board_memory_used_mib"]),
@@ -246,7 +255,6 @@ def build_profile_report(
     worker_peak = float(session_memory["worker_peak_rss"])
     board_peak = float(session_memory["board_peak_used"])
     inference = prediction_set.get("inference") if isinstance(prediction_set.get("inference"), dict) else {}
-    measurement = profile["measurement"]
 
     return {
         "metadata": {

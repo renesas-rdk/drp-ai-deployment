@@ -6,6 +6,8 @@ from typing import Any
 
 
 STAT_FIELDS = ("min", "mean", "p50", "p95", "max")
+BYTES_PER_MIB = 1024 * 1024
+BYTES_PER_GB = 1000 * 1000 * 1000
 CPU_SCOPE_LABELS = {
     "worker": "Inference process",
     "board": "Board system",
@@ -31,7 +33,6 @@ MEASUREMENT_FIELD_LABELS = {
 MEASUREMENT_VALUE_LABELS = {
     "preprocess_inference_postprocess": "preprocess + inference + postprocess",
     "worker_session_including_model_load": "inference process session including model load",
-    "single_core_equivalent": "single-core equivalent",
     "all_cores": "all CPU cores",
 }
 
@@ -110,12 +111,15 @@ def _cpu_core_line(report: dict[str, Any]) -> str:
     return "CPU core: unknown"
 
 
+def _mib_to_gb(value_mib: Any) -> float:
+    return float(value_mib) * BYTES_PER_MIB / BYTES_PER_GB
+
+
 def _memory_rows(report: dict[str, Any]) -> list[list[Any]]:
     memory = report["memory_mib"]
-    return [
-        ["Inference process RSS", memory["worker_baseline_rss"], memory["worker_after_model_load_rss"], memory["worker_peak_rss"], memory["worker_growth_from_baseline"]],
-        ["Board system used memory", memory["board_baseline_used"], memory["board_after_model_load_used"], memory["board_peak_used"], memory["board_growth_from_baseline"]],
-    ]
+    scopes = (("Inference process RSS", "worker_baseline_rss", "worker_after_model_load_rss", "worker_peak_rss", "worker_growth_from_baseline"),
+              ("Board system used memory", "board_baseline_used", "board_after_model_load_used", "board_peak_used", "board_growth_from_baseline"))
+    return [[label, *(_mib_to_gb(memory[key]) for key in keys)] for label, *keys in scopes]
 
 
 def _sample_headers() -> list[str]:
@@ -129,14 +133,14 @@ def _sample_headers() -> list[str]:
         "Effective FPS",
         "Inference process CPU (%)",
         "Board system CPU (%)",
-        "Inference process RSS (MiB)",
-        "Board system used memory (MiB)",
+        "Inference process RSS (GB)",
+        "Board system used memory (GB)",
     ]
 
 
 def _sample_rows(report: dict[str, Any]) -> list[list[Any]]:
     return [
-        [row["prediction_id"], row["warmup"], row["preprocess_ms"], row["inference_ms"], row["postprocess_ms"], row["total_ms"], row["effective_fps"], row["worker_cpu_percent"], row["board_cpu_percent"], row["worker_rss_mib"], row["board_memory_used_mib"]]
+        [row["prediction_id"], row["warmup"], row["preprocess_ms"], row["inference_ms"], row["postprocess_ms"], row["total_ms"], row["effective_fps"], row["worker_cpu_percent"], row["board_cpu_percent"], _mib_to_gb(row["worker_rss_mib"]), _mib_to_gb(row["board_memory_used_mib"])]
         for row in report["samples"]
     ]
 
@@ -151,7 +155,7 @@ def print_report(report: dict[str, Any]) -> None:
     print("\nCPU Usage (%)")
     print(_cpu_core_line(report))
     print(_text_table(["Scope", *STAT_FIELDS], _cpu_rows(report)))
-    print("\nMemory (MiB)")
+    print("\nMemory (GB)")
     print(_text_table(["Scope", "Baseline", "After model load", "Peak", "Growth"], _memory_rows(report)))
     print("\nPer-Sample")
     print(_text_table(_sample_headers(), _sample_rows(report)))
@@ -172,7 +176,7 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines.extend(["", f"- Pipeline FPS: `{_format(report['pipeline_fps'])}`", "", "## CPU Usage", "", _cpu_core_line(report), "", "| Scope | Min (%) | Mean (%) | P50 (%) | P95 (%) | Max (%) |", "|---|---:|---:|---:|---:|---:|"])
     for row in _cpu_rows(report):
         lines.append("| " + " | ".join(_format(value) for value in row) + " |")
-    lines.extend(["", "## Memory", "", "| Scope | Baseline (MiB) | After model load (MiB) | Peak (MiB) | Growth (MiB) |", "|---|---:|---:|---:|---:|"])
+    lines.extend(["", "## Memory", "", "| Scope | Baseline (GB) | After model load (GB) | Peak (GB) | Growth (GB) |", "|---|---:|---:|---:|---:|"])
     for row in _memory_rows(report):
         lines.append("| " + " | ".join(_format(value) for value in row) + " |")
     lines.extend(["", "## Per-Sample", "", "| " + " | ".join(_sample_headers()) + " |", "|" + "|".join("---" for _ in _sample_headers()) + "|"])
@@ -206,11 +210,12 @@ def _svg_line_chart(title: str, labels: list[str], series: list[tuple[str, list[
     maximum = max(values) if values else 1.0
     maximum = maximum if maximum > 0.0 else 1.0
     x_step = plot_width / max(1, len(labels) - 1)
+    tick_format = ".2f" if maximum < 10.0 else ".1f"
     output = [f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="{html.escape(title)}">', f'<text x="{left}" y="24" class="chart-title">{html.escape(title)}</text>', f'<line x1="{left}" y1="{top}" x2="{left}" y2="{top + plot_height}" class="axis"/>', f'<line x1="{left}" y1="{top + plot_height}" x2="{left + plot_width}" y2="{top + plot_height}" class="axis"/>']
     for tick in range(5):
         value = maximum * tick / 4.0
         y = top + plot_height - plot_height * tick / 4.0
-        output.extend([f'<line x1="{left}" y1="{y:.1f}" x2="{left + plot_width}" y2="{y:.1f}" class="grid"/>', f'<text x="{left - 8}" y="{y + 4:.1f}" text-anchor="end" class="tick">{value:.1f}</text>'])
+        output.extend([f'<line x1="{left}" y1="{y:.1f}" x2="{left + plot_width}" y2="{y:.1f}" class="grid"/>', f'<text x="{left - 8}" y="{y + 4:.1f}" text-anchor="end" class="tick">{value:{tick_format}}</text>'])
     for index, label in enumerate(labels):
         x = left + index * x_step
         output.append(f'<text x="{x:.1f}" y="{top + plot_height + 24}" text-anchor="middle" class="tick">{html.escape(label)}</text>')
@@ -272,7 +277,7 @@ def render_html(report: dict[str, Any]) -> str:
         _svg_line_chart("Total latency", labels, [("Total", [float(row["total_ms"]) for row in samples], "#0f766e")], "ms"),
         _svg_line_chart("Effective FPS", labels, [("FPS", [float(row["effective_fps"]) for row in samples], "#15803d")], "FPS"),
         _svg_line_chart("CPU usage", labels, [("Inference process", [float(row["worker_cpu_percent"]) for row in samples], "#2563eb"), ("Board system", [float(row["board_cpu_percent"]) for row in samples], "#dc2626")], "%"),
-        _svg_line_chart("Memory usage", labels, [("Inference process RSS", [float(row["worker_rss_mib"]) for row in samples], "#7c3aed"), ("Board system used", [float(row["board_memory_used_mib"]) for row in samples], "#ea580c")], "MiB"),
+        _svg_line_chart("Memory usage", labels, [("Inference process RSS", [_mib_to_gb(row["worker_rss_mib"]) for row in samples], "#7c3aed"), ("Board system used", [_mib_to_gb(row["board_memory_used_mib"]) for row in samples], "#ea580c")], "GB"),
     ]
     metadata_rows = _metadata_rows(report)
     warnings = report.get("warnings") or []
@@ -286,7 +291,7 @@ body{{font-family:system-ui,sans-serif;margin:0;background:#f8fafc;color:#0f172a
 <section><h2>Pipeline FPS</h2><div class="kpi">{_format(report['pipeline_fps'])} FPS</div></section>
 <section><h2>Latency</h2>{_html_table(["Stage", *STAT_FIELDS], _latency_rows(report))}</section>
 <section><h2>CPU Usage</h2><p class="cpu-core">{html.escape(_cpu_core_line(report))}</p>{_html_table(["Scope", *STAT_FIELDS], _cpu_rows(report))}</section>
-<section><h2>Memory</h2>{_html_table(["Scope", "Baseline", "After model load", "Peak", "Growth"], _memory_rows(report))}</section>
+<section><h2>Memory (GB)</h2>{_html_table(["Scope", "Baseline", "After model load", "Peak", "Growth"], _memory_rows(report))}</section>
 {"".join(f'<section class="chart">{chart}</section>' for chart in charts)}
 <section><h2>Per-Sample</h2>{_html_table(_sample_headers(), _sample_rows(report))}</section>{warnings_html}
 </main></body></html>"""

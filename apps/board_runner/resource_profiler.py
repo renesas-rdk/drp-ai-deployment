@@ -156,7 +156,11 @@ class ResourceProfiler:
     def end_sample(self, sample: dict[str, Any]) -> None:
         wall_seconds = max(0.0, time.perf_counter() - float(sample["wall_time"]))
         worker_cpu_seconds = max(0.0, read_worker_cpu_seconds() - float(sample["worker_cpu_seconds"]))
-        worker_cpu_percent = 0.0 if wall_seconds <= 0.0 else (worker_cpu_seconds / wall_seconds) * 100.0
+        worker_cpu_percent = (
+            0.0
+            if wall_seconds <= 0.0
+            else min(100.0, (worker_cpu_seconds / wall_seconds) * 100.0 / self._board_cpu_count)
+        )
         board_cpu_percent = calculate_board_cpu_percent(sample["board_cpu"], read_board_cpu_snapshot())
         prediction_id = str(sample["prediction_id"])
 
@@ -183,7 +187,7 @@ class ResourceProfiler:
             "measurement": {
                 "cpu_window": "preprocess_inference_postprocess",
                 "memory_window": "worker_session_including_model_load",
-                "worker_cpu_normalization": "single_core_equivalent",
+                "worker_cpu_normalization": "all_cores",
                 "board_cpu_normalization": "all_cores",
                 "board_cpu_count": self._board_cpu_count,
                 "board_memory_sample_interval_ms": round(self._sampler.interval_sec * 1000.0, 3),
