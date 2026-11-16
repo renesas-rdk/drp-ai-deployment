@@ -135,6 +135,19 @@ class InferenceRunner:
             finally:
                 gc.collect()
 
+    def warmup(self, image_path: str | Path, *, runs: int) -> None:
+        """Run the full pipeline `runs` times without timing or profiling.
+
+        The first passes after model load are slower than steady state, for example 18 ms against 10.5 ms for the
+        MediaPipe example, because of one-time initialization in the runtime and in OpenCV. Running them here keeps
+        that cost out of every measured sample, including a single-image detection run.
+        """
+        if self.model is None:
+            raise RuntimeError("Inference runner is closed")
+        image_rgb = load_image(image_path)
+        for _ in range(runs):
+            self.model.postprocess(self.model.inference(self.model.preprocess(image_rgb)))
+
     def run(self, image_path: str | Path, *, prediction_id: str) -> TimedInferenceResult:
         if self.model is None:
             raise RuntimeError("Inference runner is closed")

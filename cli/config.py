@@ -26,7 +26,7 @@ class EvaluationSettings:
     strict: bool = True
     export_json: bool = True
     export_csv: bool = True
-    warmup_samples: int = 1
+    warmup_samples: int = 0
     profiling: bool = True
 
 

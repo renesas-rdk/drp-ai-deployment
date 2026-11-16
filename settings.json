@@ -20,7 +20,7 @@
       "strict": true,
       "export_json": true,
       "export_csv": true,
-      "warmup_samples": 1,
+      "warmup_samples": 0,
       "profiling": true
     }
   },

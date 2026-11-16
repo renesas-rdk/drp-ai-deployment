@@ -16,6 +16,9 @@ from apps.board_runner.resource_profiler import ResourceProfiler
 from apps.board_runner.task_map import result_type_for_task
 from apps.drpai_demo.utility import draw_result
 
+# Number of warm-up runs for the board.
+BOARD_WARMUP_RUNS = 2
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run one DRP-AI board job from a job.json manifest")
@@ -55,6 +58,8 @@ def run_job(job: dict[str, Any], job_dir: Path, out_dir: Path) -> None:
 
     buffered = []
     try:
+        if job["images"]:
+            runner.warmup(job_dir / job["images"][0]["path"], runs=BOARD_WARMUP_RUNS)
         for image in job["images"]:
             timed = runner.run(job_dir / image["path"], prediction_id=image["id"])
             buffered.append((image, timed))
