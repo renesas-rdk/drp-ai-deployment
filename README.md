@@ -37,7 +37,7 @@ python3 drpai.py
 | --- | --- | --- |
 | OS | Ubuntu 24.04 LTS | Ubuntu 24.04 (embedded) |
 | Python | 3.12 | 3.12 (system Python of Ubuntu 24.04) |
-| Packages | none (standard library only) | `mera`, `mera2_runtime`, `tvm` wheels from [DRP-AI TVM `v2.8.0-hotfix2`, `how-to/python`](https://github.com/renesas-rz/rzv_drp-ai_tvm/tree/v2.8.0-hotfix2/how-to/python); `opencv-python==4.10.0.84` |
+| Packages | none (standard library only) | `mera`, `mera2_runtime`, `tvm` wheels from [DRP-AI TVM `v2.8.0-hotfix2`, `how-to/python`](https://github.com/renesas-rz/rzv_drp-ai_tvm/tree/v2.8.0-hotfix2/how-to/python); `python3-opencv` 4.6.0 (preinstalled on the RDK Ubuntu image) |
 | Tools | `ssh`, `rsync` | ssh server, `rsync`, `python3-venv` |
 
 The Host PC needs no third-party Python packages: the orchestrator, the evaluation metrics
@@ -74,7 +74,9 @@ To describe your own board and models, see [`docs/USAGE.md` §2](docs/USAGE.md#2
 Under PEP 668 the system Python is protected from direct `pip` installation, so the vendor
 wheels go into a virtual environment created from the system Python 3.12. The wheels are
 built for CPython 3.12 (`cp312`) on `aarch64`, which matches the Python that Ubuntu 24.04
-ships. The board needs internet access while `pip` resolves the wheel dependencies.
+ships. The environment is created with `--system-site-packages` so that it uses the OpenCV 4.6.0
+package (`python3-opencv`) preinstalled on the RDK Ubuntu image; OpenCV is not installed with
+`pip`. The board needs internet access while `pip` resolves the wheel dependencies.
 
 ```bash
 # 1. System packages: the venv module and the rsync receiver.
@@ -85,7 +87,8 @@ sudo apt install -y python3-venv rsync
 # 2. Workspace and virtual environment
 mkdir -p ~/drpai_ws && cd ~/drpai_ws
 python3 --version                     # must report Python 3.12.x
-python3 -m venv .venv
+python3 -c "import cv2; print(cv2.__version__)"   # must report 4.6.0
+python3 -m venv --system-site-packages .venv
 source .venv/bin/activate
 
 # 3. MERA and TVM wheels from DRP-AI TVM v2.8.0-hotfix2
@@ -98,8 +101,8 @@ for whl in \
   curl -fL -o "$whl" "$BASE/$whl"
 done
 
-# 4. Vendor runtimes and imaging
-pip install ./*.whl opencv-python==4.10.0.84
+# 4. Vendor runtimes
+pip install ./*.whl
 ```
 
 Record the environment's absolute path, for example `/home/ubuntu/drpai_ws/.venv`, as
