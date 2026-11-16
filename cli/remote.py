@@ -97,13 +97,19 @@ def _rsync(args: list[str], board: BoardConfig, *, verbose: bool = False) -> Non
 
 def check_board_reachable(board: BoardConfig, *, verbose: bool = False) -> None:
     """Raise RemoteError if the board is unreachable or its workspace isn't writable."""
-    proc = run_ssh_command(
-        board, f"test -w {shlex.quote(board.workspace)}", verbose=verbose
+    workspace = shlex.quote(board.workspace)
+    # `test` prints nothing on failure, so the remote command writes its own reason to stderr.
+    check = (
+        f"if [ ! -d {workspace} ]; then echo 'workspace does not exist' >&2; exit 1; fi; "
+        f"if [ ! -w {workspace} ]; then echo 'workspace is not writable' >&2; exit 1; fi"
     )
+    proc = run_ssh_command(board, check, verbose=verbose)
     if proc.returncode != 0:
+        reason = proc.stderr.strip() or f"remote check exited {proc.returncode}"
         raise RemoteError(
-            f"board {board.host!r} unreachable or workspace {board.workspace!r} "
-            f"not writable: {proc.stderr.strip()}",
+            f"board workspace check failed on {board.user}@{board.host} "
+            f"(workspace={board.workspace!r}): {reason}. "
+            "Create the workspace on the board, or correct board.workspace in the settings file.",
             exit_code=2,
         )
 

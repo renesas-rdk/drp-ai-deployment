@@ -307,6 +307,8 @@ def run_pipeline(
             preflight_runs(config.board, repo_root, [run for run, _ in plan], verbose=verbose)
         except PreflightError as exc:
             raise PipelineError(str(exc), exit_code=EXIT_CONFIG_ERROR) from exc
+        except remote.RemoteError as exc:
+            raise PipelineError(str(exc), exit_code=exc.exit_code) from exc
 
     staging_root = reports_dir / ".staging"
     outcomes: list[RunOutcome] = []
