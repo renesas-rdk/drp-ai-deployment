@@ -1,187 +1,194 @@
 # DRP-AI Deployment
 
-Development and validation toolchain for AI models compiled to the Renesas RZ/V2H DRP-AI
-accelerator. It answers two questions about a compiled model: **does it produce correct
-results**, and **is it fast and light enough for the target**.
+DRP-AI Deployment evaluates and profiles AI models compiled with DRP-AI TVM for the DRP-AI
+accelerator of the Renesas RZ/V2H. For a compiled model, it answers two questions:
 
-One command on the Host PC drives the whole flow: it ships code, model artifacts and
-images to the board, runs inference there, pulls the results back, and scores and profiles
-them locally.
+- Does the model produce correct results?
+- Is the model fast and light enough for the target?
 
-```bash
-python3 drpai.py
-```
+One command on the host PC runs the complete flow. The tool copies the code, the
+compiled model, and the images to the RZ/V2H RDK board, runs the inference on the board,
+copies the results back, and computes the accuracy and the profiling reports on the
+host PC. The tool does not compile models.
+
+Figure 1 shows the flow.
+
+![Figure 1. Deployment flow over the host PC and the RZ/V2H RDK](docs/images/deployment_flow.svg)
 
 ## Documentation
 
-| Document | Read it for |
+The following documents describe the tool:
+
+| Document | Read it to |
 | --- | --- |
-| [`docs/USAGE.md`](docs/USAGE.md) | `settings.json` reference, command-line reference, worked examples per model, output layout, troubleshooting. |
-| [`docs/CONTRACTS.md`](docs/CONTRACTS.md) | Ground-truth dataset formats, job manifest, prediction set, profiling schema, metric definitions, dataset preparation. |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Host/board split, component responsibilities, run lifecycle, measurement windows, exit codes. |
-| [`docs/ADDING_A_MODEL.md`](docs/ADDING_A_MODEL.md) | Adding a custom model, `drpai/` utility reference, registration, a worked example, and bring-up. |
+| This README | Set up the board and the host PC, and run the example model. |
+| [User Guide](docs/USER_GUIDE.md) | Evaluate your own compiled models: settings, command line, reports, metrics, datasets, and troubleshooting. |
+| [Adding a Model](docs/ADDING_A_MODEL.md) | Add a model type that the tool does not support. |
 
 ## Supported Models
 
-| Model name | Task | Result type | Tuning key |
-| --- | --- | --- | --- |
-| `mediapipe` | `keypoint_2d` | `Keypoints` | - |
-| `hrnetv2` | `keypoint_2d` | `Keypoints` | - |
-| `yolox` | `detection` | `Detections` | `models_config.yaml` |
-| `yolov8_detect` | `detection` | `Detections` | `models_config.yaml` |
-| `yolov8_obb` | `obb_detection` | `OBBDetections` | `models_config.yaml` |
+The tool supports the following model types:
+
+| Model name | Task | Description |
+| --- | --- | --- |
+| `mediapipe` | `keypoint_2d` | MediaPipe hand landmark |
+| `hrnetv2` | `keypoint_2d` | HRNetV2 hand keypoints |
+| `yolox` | `detection` | YOLOX hand detection |
+| `yolov8_detect` | `detection` | YOLOv8 rock-paper-scissors gesture detection |
+| `yolov8_obb` | `obb_detection` | YOLOv8 oriented bounding box (OBB) detection |
+
+The DRP-AI TVM model compilation tutorials compile these models.
 
 ## Requirements
 
-| | Host PC | RZ/V2H-RDK board |
+The host PC and the board need the following software:
+
+| Item | Host PC | RZ/V2H RDK |
 | --- | --- | --- |
-| OS | Ubuntu 24.04 LTS | Ubuntu 24.04 (embedded) |
-| Python | 3.12 | 3.12 (system Python of Ubuntu 24.04) |
-| Packages | none (standard library only) | `mera`, `mera2_runtime`, `tvm` wheels from [DRP-AI TVM `v2.8.0-hotfix2`, `how-to/python`](https://github.com/renesas-rz/rzv_drp-ai_tvm/tree/v2.8.0-hotfix2/how-to/python); `python3-opencv` 4.6.0 (preinstalled on the RDK Ubuntu image) |
-| Tools | `ssh`, `rsync` | ssh server, `rsync`, `python3-venv` |
+| OS | Ubuntu 24.04 LTS | Ubuntu 24.04 |
+| Python | 3.12 | 3.12 (system Python) |
+| Python packages | PyYAML (`python3-yaml`). Optional: `pandas`, for tables in the terminal. | `mera`, `mera2_runtime`, and `tvm` wheels from [DRP-AI TVM v2.8.0-hotfix2](https://github.com/renesas-rz/rzv_drp-ai_tvm/tree/v2.8.0-hotfix2/how-to/python); `python3-opencv` 4.6.0, preinstalled on the RZ/V2H RDK Ubuntu image |
+| Tools | `ssh`, `rsync`, and `sshpass` for password login | SSH server, `rsync`, `python3-venv` |
 
-The Host PC needs no third-party Python packages: the orchestrator, the evaluation metrics
-and the profiling reports are written against the standard library. Everything requiring
-vendor runtimes stays on the board.
+## Setup
 
-## Environment Setup
+### Set Up the RZ/V2H RDK
 
-### Host PC
+On Ubuntu 24.04, the system Python does not accept `pip` installations (PEP 668), so the MERA
+and TVM wheels go into a virtual environment. The virtual environment also uses the OpenCV
+4.6.0 package that is preinstalled on the RZ/V2H RDK Ubuntu image. The board needs internet
+access while `pip` installs the wheel dependencies.
 
-```bash
-git clone https://github.com/renesas-rdk/drp-ai-deployment.git
-cd drp-ai-deployment
-```
+Run the following steps on the board:
 
-The bundled `settings.json` logs in to the board with a password that it reads from the
-`BOARD_PASSWORD` environment variable (`"password_env": "BOARD_PASSWORD"`). Install `sshpass`
-and export the variable in the terminal that runs the tool:
+1. Install the Python `venv` module and `rsync`:
 
-```bash
-sudo apt install -y sshpass
-export BOARD_PASSWORD='<board_password>'
-```
+   ```bash
+   sudo apt update
+   sudo apt install -y python3-venv rsync
+   ```
 
-`password_env` holds the name of the variable, not the password. Do not put the `export` line
-in `~/.bashrc` only: on Ubuntu, `~/.bashrc` returns early for non-interactive shells, so scripts
-and IDE tasks do not see the variable. To use key-based login instead, run
-`ssh-copy-id <user>@<board_ip>` and remove `password_env` from `settings.json`.
+2. Create the workspace and the virtual environment. Check that Python is 3.12 and OpenCV is
+   4.6.0:
 
-To describe your own board and models, see [`docs/USAGE.md` §2](docs/USAGE.md#2-settings-file).
+   ```bash
+   mkdir -p ~/drpai_ws
+   cd ~/drpai_ws
+   python3 --version
+   python3 -c "import cv2; print(cv2.__version__)"
+   python3 -m venv --system-site-packages .venv
+   source .venv/bin/activate
+   ```
 
-### RZ/V2H-RDK Board
+   The `--system-site-packages` option gives the virtual environment access to the
+   preinstalled OpenCV package.
 
-Under PEP 668 the system Python is protected from direct `pip` installation, so the vendor
-wheels go into a virtual environment created from the system Python 3.12. The wheels are
-built for CPython 3.12 (`cp312`) on `aarch64`, which matches the Python that Ubuntu 24.04
-ships. The environment is created with `--system-site-packages` so that it uses the OpenCV 4.6.0
-package (`python3-opencv`) preinstalled on the RDK Ubuntu image; OpenCV is not installed with
-`pip`. The board needs internet access while `pip` resolves the wheel dependencies.
+3. Download the MERA and TVM wheels:
 
-```bash
-# 1. System packages: the venv module and the rsync receiver.
-#    Skip any package that is already installed.
-sudo apt update
-sudo apt install -y python3-venv rsync
+   ```bash
+   TVM_REF=v2.8.0-hotfix2
+   BASE=https://raw.githubusercontent.com/renesas-rz/rzv_drp-ai_tvm/${TVM_REF}/how-to/python
+   for whl in \
+       mera-2.6.0-cp312-cp312-linux_aarch64.whl \
+       mera2_runtime-2.6.0-cp312-cp312-linux_aarch64.whl \
+       tvm-0.7.0.dev1619+g57142b014-cp312-cp312-linux_aarch64.whl; do
+     curl -fL -o "$whl" "$BASE/$whl"
+   done
+   ```
 
-# 2. Workspace and virtual environment
-mkdir -p ~/drpai_ws && cd ~/drpai_ws
-python3 --version                     # must report Python 3.12.x
-python3 -c "import cv2; print(cv2.__version__)"   # must report 4.6.0
-python3 -m venv --system-site-packages .venv
-source .venv/bin/activate
+4. Install the wheels into the virtual environment:
 
-# 3. MERA and TVM wheels from DRP-AI TVM v2.8.0-hotfix2
-TVM_REF=v2.8.0-hotfix2
-BASE=https://raw.githubusercontent.com/renesas-rz/rzv_drp-ai_tvm/${TVM_REF}/how-to/python
-for whl in \
-    mera-2.6.0-cp312-cp312-linux_aarch64.whl \
-    mera2_runtime-2.6.0-cp312-cp312-linux_aarch64.whl \
-    tvm-0.7.0.dev1619+g57142b014-cp312-cp312-linux_aarch64.whl; do
-  curl -fL -o "$whl" "$BASE/$whl"
-done
+   ```bash
+   pip install ./*.whl
+   ```
 
-# 4. Vendor runtimes
-pip install ./*.whl
-```
+The tool creates the rest of the workspace (the repository mirror, the model folders, and the
+job directories) when it runs.
 
-Record the environment's absolute path, for example `/home/ubuntu/drpai_ws/.venv`, as
-`board.venv` in `settings.json`. A non-interactive ssh session does not run
-`source .venv/bin/activate`, so the environment must be named explicitly.
+With the default setup, the workspace is `/home/ubuntu/drpai_ws` and the virtual environment is
+`/home/ubuntu/drpai_ws/.venv`. The bundled `settings.json` uses these paths. If you use another
+user or another path, change `board.workspace` and `board.venv` in `settings.json`.
 
-### Board Workspace Layout
+### Set Up the Host PC
 
-`board.workspace` is the destination for everything the tool sends:
+Run the following steps on the host PC:
 
-```text
-<workspace>/                       e.g. /home/ubuntu/drpai_ws
-├── drp-ai-deployment/             mirrored repository
-├── .venv/                         virtual environment
-├── *.whl                          MERA / TVM wheels
-├── mp_handlandmark_fhd_crop/      compiled model folders, one per configured model
-└── <your_model>/
-```
+1. Install the tools:
 
-Only the virtual environment and the vendor wheels need to be prepared by hand. The
-repository mirror, the model folders and the tool's work directory are created under the
-workspace automatically.
+   ```bash
+   sudo apt install -y rsync sshpass python3-yaml
+   ```
 
-Compiled model folders are produced off-line by the DRP-AI TVM toolchain; compilation is
-out of scope for this tool. See [DRP-AI TVM](https://github.com/renesas-rz/rzv_drp-ai_tvm).
+2. Clone the repository:
+
+   ```bash
+   git clone https://github.com/renesas-rdk/drp-ai-deployment.git
+   cd drp-ai-deployment
+   ```
+
+3. Check that you can log in to the board:
+
+   ```bash
+   ssh ubuntu@<board_ip>
+   ```
+
+4. Set up the login for the tool. The tool runs `ssh` and `rsync` several times for each run,
+   so it cannot ask you for a password. Use one of the following methods:
+
+   - Password login: the `settings.json` file in the repository reads the board password
+     from the `BOARD_PASSWORD` environment variable. Export the variable in the terminal
+     that runs the tool:
+
+     ```bash
+     export BOARD_PASSWORD=ubuntu
+     ```
+
+   - Key-based login: copy your public key to the board, and remove the `password_env` line
+     from `settings.json`:
+
+     ```bash
+     ssh-copy-id ubuntu@<board_ip>
+     ```
+
+   Note: `password_env` holds the name of the environment variable, not the password. The
+   default password of the `ubuntu` user on the RZ/V2H RDK is `ubuntu`; if you changed it,
+   export your password instead.
 
 ## Quick Start
 
-`settings.json` runs the bundled MediaPipe Hand Landmark model,
-[`examples/mediapipe_hand_landmark/`](examples/mediapipe_hand_landmark/), against its
-ground-truth dataset. Run it to check the tool on your board before you add your own models.
+The repository includes a compiled MediaPipe hand landmark model in
+`examples/mediapipe_hand_landmark/`. The bundled `settings.json` runs it against the
+`mediapipe_hand_keypoints` dataset. Run it to check the setup before you evaluate your own
+models:
 
-```bash
-# 1. Describe the board and models
-vim settings.json
+1. Open `settings.json` and set `board.host` to the IP address of your board.
 
-# 2. Check the plan without touching the board
-python3 drpai.py --dry-run
+2. Run the tool from the repository root:
 
-# 3. Run detection, evaluation and profiling for every configured model
-python3 drpai.py
-```
+   ```bash
+   python3 drpai.py
+   ```
 
-Results land in `reports/<run_name>/detection/` and `reports/<run_name>/evaluation/`, with
-a cross-run comparison at `reports/summary.md`.
+   The tool runs detection mode on one image and evaluation mode on the dataset, and prints the
+   path of each report.
 
-Selecting less than everything:
+3. Open `reports/summary.md`. It lists each run of the invocation with its status and its main
+   metrics.
 
-```bash
-python3 drpai.py --mode detection        # model output on images only
-python3 drpai.py --mode evaluation       # accuracy and performance reports only
-python3 drpai.py --run mediapipe         # one configured run
-python3 drpai.py --list                  # what is configured
-```
+4. Open `reports/mediapipe/evaluation/evaluation_summary.md`. The example gives a mean end-point
+   error (EPE) of about 3.80 px and a percentage of correct keypoints (PCK) of about 0.91.
+   `reports/mediapipe/evaluation/profiling_report.md` shows the latency, the CPU usage, and the
+   memory usage.
 
-## Repository Layout
-
-```text
-drp-ai-deployment/
-├── drpai.py                  host entry point
-├── settings.json             board and run configuration
-├── LICENSE                   GNU AGPL v3.0
-├── models_config.yaml        per-model label maps and tuning
-├── cli/                      host orchestrator
-├── apps/
-│   ├── board_runner/         board-side job execution
-│   └── drpai_demo/           single-image debugging, run on the board
-├── drpai/                    shared model framework, runtime and renderer
-├── evaluation/               matching, metrics, report writers
-├── profiling/                latency, CPU and memory reporting
-├── datasets_ground_truth/    ground-truth datasets per model
-├── examples/                 bundled compiled example model
-├── scripts/                  dataset preparation
-└── docs/                     usage, contracts, architecture
-```
+To evaluate your own compiled models, add runs to `settings.json` as described in the
+[User Guide](docs/USER_GUIDE.md#worked-examples).
 
 ## License
 
 DRP-AI Deployment is licensed under the [GNU Affero General Public License v3.0](LICENSE).
 
-The post-processing code in `drpai/models/` targets third-party models that have
-their own licenses. See [drpai/models/LICENSE.md](drpai/models/LICENSE.md).
+The post-processing code in `drpai/models/` targets third-party models that have their own
+licenses. See [drpai/models/LICENSE.md](drpai/models/LICENSE.md).
+
+The compiled MediaPipe hand landmark model in `examples/mediapipe_hand_landmark/` is
+distributed under the Apache License 2.0.

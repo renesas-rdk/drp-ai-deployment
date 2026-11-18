@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="790" viewBox="0 0 1200 790">
+<style>
+.ln{stroke:#33414e;stroke-width:1.5}
+.ah{fill:#33414e}
+.numt{font-family:'DejaVu Sans',sans-serif;font-size:13px;font-weight:bold;fill:#ffffff}
+.lt{font-family:'DejaVu Sans',sans-serif;font-size:13px;font-weight:bold}
+.h{font-family:'DejaVu Sans',sans-serif;font-size:13px;font-weight:bold;fill:#000000}
+.b{font-family:'DejaVu Sans',sans-serif;font-size:12px;fill:#000000}
+.m{font-family:'DejaVu Sans Mono',monospace;font-size:12px;fill:#000000}
+</style>
+<rect x="0" y="0" width="1200" height="790" fill="#ffffff"/>
+<rect x="20" y="20" width="1160" height="260" rx="10" fill="#eaf2fb" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="34" y="42" class="lt" fill="#1e4e8c" text-anchor="start">Host PC: steps 1 to 3</text>
+<rect x="40" y="50" width="340" height="210" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.2"/>
+<circle cx="58" cy="72" r="11" fill="#2b6cb0"/>
+<text x="58" y="76" class="numt" text-anchor="middle">1</text>
+<text x="78" y="77" class="h" text-anchor="start">Set up the board and the host PC</text>
+<text x="56" y="108" class="b" text-anchor="start">On the board:</text>
+<text x="56" y="125" class="m" text-anchor="start">python3 -m venv \</text>
+<text x="72" y="142" class="m" text-anchor="start">--system-site-packages .venv</text>
+<text x="56" y="159" class="m" text-anchor="start">pip install *.whl</text>
+<text x="56" y="176" class="b" text-anchor="start">On the host:</text>
+<text x="56" y="193" class="m" text-anchor="start">git clone &lt;repository_url&gt;</text>
+<text x="56" y="210" class="m" text-anchor="start">export BOARD_PASSWORD=ubuntu</text>
+<rect x="430" y="50" width="340" height="210" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.2"/>
+<circle cx="448" cy="72" r="11" fill="#2b6cb0"/>
+<text x="448" y="76" class="numt" text-anchor="middle">2</text>
+<text x="468" y="77" class="h" text-anchor="start">Describe the runs</text>
+<text x="446" y="108" class="m" text-anchor="start">settings.json</text>
+<text x="446" y="125" class="b" text-anchor="start">board: host, user, workspace,</text>
+<text x="462" y="142" class="b" text-anchor="start">venv, password_env</text>
+<text x="446" y="159" class="b" text-anchor="start">runs: model, model_key, model_path,</text>
+<text x="462" y="176" class="b" text-anchor="start">detection.images,</text>
+<text x="462" y="193" class="b" text-anchor="start">evaluation.dataset</text>
+<rect x="820" y="50" width="340" height="210" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.2"/>
+<circle cx="838" cy="72" r="11" fill="#2b6cb0"/>
+<text x="838" y="76" class="numt" text-anchor="middle">3</text>
+<text x="858" y="77" class="h" text-anchor="start">Start the tool</text>
+<text x="836" y="108" class="m" text-anchor="start">python3 drpai.py</text>
+<text x="852" y="125" class="m" text-anchor="start">[--mode detection|evaluation]</text>
+<text x="836" y="142" class="b" text-anchor="start">The tool copies the repository, the</text>
+<text x="836" y="159" class="b" text-anchor="start">model folder, the images, and</text>
+<text x="836" y="176" class="m" text-anchor="start">job.json</text>
+<text x="836" y="193" class="b" text-anchor="start">to the board workspace.</text>
+<line x1="380" y1="155" x2="430" y2="155" class="ln"/>
+<polygon points="420,149 420,161 430,155" class="ah"/>
+<line x1="770" y1="155" x2="820" y2="155" class="ln"/>
+<polygon points="810,149 810,161 820,155" class="ah"/>
+<rect x="20" y="310" width="1160" height="220" rx="10" fill="#fdf1e7" stroke="#c05621" stroke-width="1.5"/>
+<text x="34" y="332" class="lt" fill="#9c4215" text-anchor="start">RZ/V2H RDK: step 4</text>
+<rect x="40" y="340" width="1120" height="170" rx="6" fill="#ffffff" stroke="#c05621" stroke-width="1.2"/>
+<circle cx="58" cy="362" r="11" fill="#c05621"/>
+<text x="58" y="366" class="numt" text-anchor="middle">4</text>
+<text x="78" y="367" class="h" text-anchor="start">Run the job on the board</text>
+<rect x="60" y="396" width="240" height="52" rx="6" fill="#ffffff" stroke="#c05621" stroke-width="1.2"/>
+<text x="180" y="418" class="h" text-anchor="middle">Load the model</text>
+<text x="180" y="436" class="b" text-anchor="middle">MERA runtime</text>
+<rect x="340" y="396" width="240" height="52" rx="6" fill="#ffffff" stroke="#c05621" stroke-width="1.2"/>
+<text x="460" y="418" class="h" text-anchor="middle">Warm up</text>
+<text x="460" y="436" class="b" text-anchor="middle">2 untimed passes</text>
+<line x1="300" y1="422" x2="340" y2="422" class="ln"/>
+<polygon points="330,416 330,428 340,422" class="ah"/>
+<rect x="620" y="396" width="240" height="52" rx="6" fill="#ffffff" stroke="#c05621" stroke-width="1.2"/>
+<text x="740" y="418" class="h" text-anchor="middle">Infer each image</text>
+<text x="740" y="436" class="b" text-anchor="middle">preprocess, DRP-AI, postprocess</text>
+<line x1="580" y1="422" x2="620" y2="422" class="ln"/>
+<polygon points="610,416 610,428 620,422" class="ah"/>
+<rect x="900" y="396" width="240" height="52" rx="6" fill="#ffffff" stroke="#c05621" stroke-width="1.2"/>
+<text x="1020" y="418" class="h" text-anchor="middle">Measure</text>
+<text x="1020" y="436" class="b" text-anchor="middle">latency, CPU, memory</text>
+<line x1="860" y1="422" x2="900" y2="422" class="ln"/>
+<polygon points="890,416 890,428 900,422" class="ah"/>
+<text x="56" y="480" class="b" text-anchor="start">Output: embedded_prediction_set.json, copied back to the host</text>
+<line x1="990" y1="260" x2="990" y2="340" class="ln"/>
+<polygon points="984,330 996,330 990,340" class="ah"/>
+<rect x="20" y="560" width="1160" height="210" rx="10" fill="#eaf2fb" stroke="#2b6cb0" stroke-width="1.5"/>
+<text x="34" y="582" class="lt" fill="#1e4e8c" text-anchor="start">Host PC: steps 5 and 6</text>
+<rect x="40" y="590" width="540" height="160" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.2"/>
+<circle cx="58" cy="612" r="11" fill="#2b6cb0"/>
+<text x="58" y="616" class="numt" text-anchor="middle">5</text>
+<text x="78" y="617" class="h" text-anchor="start">Score and profile</text>
+<text x="56" y="648" class="b" text-anchor="start">Evaluation: compares the predictions with the dataset in</text>
+<text x="56" y="665" class="m" text-anchor="start">datasets_ground_truth/&lt;dataset&gt;/</text>
+<text x="56" y="682" class="b" text-anchor="start">and computes precision, recall, mAP, EPE, NME, or PCK.</text>
+<text x="56" y="699" class="b" text-anchor="start">Profiling: latency percentiles, FPS, CPU usage, and</text>
+<text x="56" y="716" class="b" text-anchor="start">memory usage.</text>
+<rect x="620" y="590" width="540" height="160" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.2"/>
+<circle cx="638" cy="612" r="11" fill="#2b6cb0"/>
+<text x="638" y="616" class="numt" text-anchor="middle">6</text>
+<text x="658" y="617" class="h" text-anchor="start">Generate reports</text>
+<text x="636" y="648" class="m" text-anchor="start">reports/&lt;run&gt;/detection/</text>
+<text x="636" y="665" class="m" text-anchor="start">reports/&lt;run&gt;/evaluation/</text>
+<text x="636" y="682" class="m" text-anchor="start">reports/summary.md</text>
+<text x="636" y="699" class="b" text-anchor="start">Accuracy metrics, profiling report, overlays, and</text>
+<text x="636" y="716" class="b" text-anchor="start">a summary table of the last invocation.</text>
+<line x1="510" y1="510" x2="510" y2="590" class="ln"/>
+<polygon points="504,580 516,580 510,590" class="ah"/>
+<line x1="580" y1="670" x2="620" y2="670" class="ln"/>
+<polygon points="610,664 610,676 620,670" class="ah"/>
+</svg>

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="800" viewBox="0 0 1200 800">
+<style>
+.lt{font-family:'DejaVu Sans',sans-serif;font-size:13px;font-weight:bold}
+.h{font-family:'DejaVu Sans',sans-serif;font-size:13px;font-weight:bold;fill:#000000}
+.b{font-family:'DejaVu Sans',sans-serif;font-size:12px;fill:#000000}
+.s{font-family:'DejaVu Sans',sans-serif;font-size:11px;fill:#33414e}
+.m{font-family:'DejaVu Sans Mono',monospace;font-size:12px;fill:#000000}
+.numt{font-family:'DejaVu Sans',sans-serif;font-size:13px;font-weight:bold;fill:#ffffff}
+</style>
+<rect x="0" y="0" width="1200" height="800" fill="#ffffff"/>
+<rect x="40" y="30" width="560" height="110" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.2"/>
+<circle cx="58" cy="52" r="11" fill="#2b6cb0"/>
+<text x="58" y="56" class="numt" text-anchor="middle">1</text>
+<text x="78" y="57" class="h" text-anchor="start">Check the host declarations</text>
+<text x="56" y="82" class="m" text-anchor="start">VALID_MODELS, MODEL_TO_TASK</text>
+<text x="56" y="99" class="b" text-anchor="start">Pass: the check prints True and the task.</text>
+<rect x="40" y="176" width="560" height="110" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.2"/>
+<circle cx="58" cy="198" r="11" fill="#2b6cb0"/>
+<text x="58" y="202" class="numt" text-anchor="middle">2</text>
+<text x="78" y="203" class="h" text-anchor="start">Run detection mode with one image</text>
+<text x="56" y="228" class="m" text-anchor="start">python3 drpai.py --run my_model --mode detection</text>
+<text x="56" y="245" class="b" text-anchor="start">Pass: exit code 0 and one prediction.</text>
+<rect x="40" y="322" width="560" height="110" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.2"/>
+<circle cx="58" cy="344" r="11" fill="#2b6cb0"/>
+<text x="58" y="348" class="numt" text-anchor="middle">4</text>
+<text x="78" y="349" class="h" text-anchor="start">Open the overlay</text>
+<text x="56" y="374" class="m" text-anchor="start">reports/my_model/detection/visualizations/</text>
+<text x="56" y="391" class="b" text-anchor="start">Pass: the boxes or keypoints lie on the objects.</text>
+<rect x="40" y="468" width="560" height="110" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.2"/>
+<circle cx="58" cy="490" r="11" fill="#2b6cb0"/>
+<text x="58" y="494" class="numt" text-anchor="middle">5</text>
+<text x="78" y="495" class="h" text-anchor="start">Run evaluation mode</text>
+<text x="56" y="520" class="m" text-anchor="start">python3 drpai.py --run my_model --mode evaluation</text>
+<text x="56" y="537" class="b" text-anchor="start">Read evaluation_summary.md and the per-image CSV.</text>
+<rect x="40" y="614" width="560" height="110" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.2"/>
+<circle cx="58" cy="636" r="11" fill="#2b6cb0"/>
+<text x="58" y="640" class="numt" text-anchor="middle">6</text>
+<text x="78" y="641" class="h" text-anchor="start">Read the profiling report</text>
+<text x="56" y="666" class="m" text-anchor="start">profiling_report.md</text>
+<text x="56" y="683" class="b" text-anchor="start">Latency of preprocess, inference, and postprocess.</text>
+<line x1="320" y1="140" x2="320" y2="176" stroke="#33414e" stroke-width="1.5"/>
+<polygon points="314,166 326,166 320,176" fill="#33414e"/>
+<line x1="320" y1="286" x2="320" y2="322" stroke="#33414e" stroke-width="1.5"/>
+<polygon points="314,312 326,312 320,322" fill="#33414e"/>
+<line x1="320" y1="432" x2="320" y2="468" stroke="#33414e" stroke-width="1.5"/>
+<polygon points="314,458 326,458 320,468" fill="#33414e"/>
+<line x1="320" y1="578" x2="320" y2="614" stroke="#33414e" stroke-width="1.5"/>
+<polygon points="314,604 326,604 320,614" fill="#33414e"/>
+<rect x="700" y="176" width="460" height="110" rx="6" fill="#ffffff" stroke="#c05621" stroke-width="1.2"/>
+<circle cx="718" cy="198" r="11" fill="#c05621"/>
+<text x="718" y="202" class="numt" text-anchor="middle">3</text>
+<text x="738" y="203" class="h" text-anchor="start">Check the registry on the board</text>
+<text x="716" y="228" class="m" text-anchor="start">python3 -c "from drpai import ModelRegistry;</text>
+<text x="732" y="245" class="m" text-anchor="start">print(ModelRegistry.list_models())"</text>
+<text x="716" y="262" class="b" text-anchor="start">Pass: the list contains the model name.</text>
+<line x1="600" y1="231.0" x2="700" y2="231.0" stroke="#33414e" stroke-width="1.5"/>
+<polygon points="690,225.0 690,237.0 700,231.0" fill="#33414e"/>
+<text x="650.0" y="225.0" class="s" text-anchor="middle">Registry error</text>
+<rect x="700" y="360" width="460" height="180" rx="6" fill="#ffffff" stroke="#c05621" stroke-width="1.2"/>
+<circle cx="718" cy="382" r="11" fill="#c05621"/>
+<text x="718" y="386" class="numt" text-anchor="middle">7</text>
+<text x="738" y="387" class="h" text-anchor="start">Trace the tensors on the board</text>
+<text x="716" y="412" class="m" text-anchor="start">DEBUG=1 python3 -m apps.board_runner.run_job \</text>
+<text x="732" y="429" class="m" text-anchor="start">--job ../.drpai_runs/my_model_detection/job.json \</text>
+<text x="732" y="446" class="m" text-anchor="start">--out /tmp/my_model_out</text>
+<text x="716" y="463" class="b" text-anchor="start">Each log_tensor_debug() call prints one line.</text>
+<line x1="600" y1="377.0" x2="700" y2="377.0" stroke="#33414e" stroke-width="1.5"/>
+<polygon points="690,371.0 690,383.0 700,377.0" fill="#33414e"/>
+<text x="650.0" y="371.0" class="s" text-anchor="middle">Wrong result</text>
+<line x1="600" y1="523.0" x2="700" y2="523.0" stroke="#33414e" stroke-width="1.5"/>
+<polygon points="690,517.0 690,529.0 700,523.0" fill="#33414e"/>
+<text x="650.0" y="517.0" class="s" text-anchor="middle">Wrong metrics</text>
+<rect x="40" y="760" width="26" height="16" rx="6" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.2"/>
+<text x="74" y="772" class="s" text-anchor="start">Runs on the host PC</text>
+<rect x="217" y="760" width="26" height="16" rx="6" fill="#ffffff" stroke="#c05621" stroke-width="1.2"/>
+<text x="251" y="772" class="s" text-anchor="start">Runs on the board</text>
+</svg>
