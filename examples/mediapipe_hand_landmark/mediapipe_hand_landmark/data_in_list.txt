@@ -1,0 +1,5 @@
+Input_node_name: pre_in_0
+         Address: 0x0
+         Channel: 3
+         Width  : 224
+         Height : 224

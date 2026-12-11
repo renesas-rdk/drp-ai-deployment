@@ -1,0 +1,7 @@
+RUHMI MPU DRP-AI3 V3.0.0
+tag: Release-2026-11-30
+commit: 9f786b2
+source: apps/DrpAiRuntimeWrapper.h, apps/DrpAiRuntimeWrapper.cpp (unchanged copies)
+sha256:
+56bab1a66a7cffc3578b2f8d179e5c817c35ad0af30102f3dcc26136fa09e381  DrpAiRuntimeWrapper.h
+6977d88018c00eae5be027c1d0e95c6f463f78473202451024789bbdc30abb2b  DrpAiRuntimeWrapper.cpp

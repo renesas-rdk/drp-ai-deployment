@@ -64,15 +64,16 @@ models:
       final_narrow_box_expand_x_ratio: 0.35
       final_narrow_box_expand_y_ratio: 0.05
 
-  # YOLOv8 Detection models
-  yolov8_rps:
+  yolox_soft_objects:
     names:
-      0: paper
-      1: rock
-      2: scissor
-    postprocess:
-      pre_nms_topk: 150
-      max_detections: 20
+      0: carrot
+      1: coke
+      2: egg
+      3: pp_cup
+      4: sponge
+    # The network trains on BGR input.
+    preprocess:
+      model_color_space: bgr
 
   # YOLOv8 OBB models
   yolov8n_obb_soft_objects:

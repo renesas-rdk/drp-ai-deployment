@@ -1,9 +1,9 @@
-"""Demo application that requires the MERA runtime.
+"""Demo application that requires the RUHMI 3.0 DRP-AI runtime.
 
-This demo assumes the EdgeCortix `mera` Python package is available and that
-MERA deployments exist at the provided paths. It intentionally does not fall
-back to any fake runtime; failures to import or initialise MERA will surface
-as errors so they can be caught during packaging/deployment for embedded use.
+This demo runs on the board and assumes that RUHMI 3.0 model folders exist at
+the provided paths. It does not fall back to any fake runtime; a failure to
+build the native runtime or to load a model surfaces as an error so that it is
+caught during packaging and deployment for embedded use.
 """
 
 from __future__ import annotations

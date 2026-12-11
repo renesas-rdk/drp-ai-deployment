@@ -7,6 +7,7 @@ from pathlib import Path
 from apps.board_runner.model_config_loader import load_model_entry
 from cli import remote
 from cli.config import RunSpec
+from drpai import model_dir
 
 
 class PreflightError(Exception):
@@ -30,6 +31,13 @@ def _check_models_config_in_repo(run: RunSpec, repo_root: Path, errors: list[str
             f"run '{run.name}': models_config {run.models_config} is outside the repository "
             f"({repo_root}) and cannot be mirrored to the board"
         )
+
+
+def _check_model_dir(run: RunSpec, errors: list[str]) -> None:
+    try:
+        model_dir.validate(run.model_path)
+    except model_dir.ModelDirError as exc:
+        errors.append(f"run '{run.name}': {exc}")
 
 
 def _check_detection_images(run: RunSpec, errors: list[str]) -> None:
@@ -84,6 +92,8 @@ def preflight_runs(board: remote.BoardConfig, repo_root: Path, runs: list[RunSpe
     for run in runs:
         if not run.model_path.exists():
             errors.append(f"run '{run.name}': model_path not found: {run.model_path}")
+        else:
+            _check_model_dir(run, errors)
         if not run.models_config.exists():
             errors.append(f"run '{run.name}': models_config not found: {run.models_config}")
         else:

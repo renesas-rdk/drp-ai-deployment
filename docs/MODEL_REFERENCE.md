@@ -296,9 +296,8 @@ All coordinates are absolute pixels in the original image. `Keypoints.scores` ca
 flat list, or a list per instance.
 ## Declaration Points
 
-The host checks the settings file before it contacts the board, and it cannot import the
-registry, because the registry imports the MERA runtime that exists only on the board. The
-model name is therefore declared in more than one file. Step 2 of
+The host checks the settings file before it contacts the board, and it does not import the
+registry, so that the host check needs no board runtime. The model name is therefore declared in more than one file. Step 2 of
 [Adding a Model](ADDING_A_MODEL.md#step-2-declare-the-model) lists the four required declarations. One more
 declaration is optional: add the model to `MODEL_TASK_MAP` in `apps/drpai_demo/utility.py` for the demo
 application. It has no effect on the tool, because `draw_result()` selects the renderer by the result type.
@@ -370,7 +369,9 @@ The following table lists the files that you read or change when you add a model
 | `drpai/models/<your_model>.py` | Your model class and its two configuration classes. |
 | `drpai/models/__init__.py` | Model registration. |
 | `drpai/model_registry.py` | `ModelRegistry`. |
-| `drpai/runtime.py` | `DRPAIRuntime`, the wrapper of the MERA runtime. |
+| `drpai/runtime.py` | `DRPAIRuntime`, the runtime for RUHMI 3.0 model folders. It shapes the outputs from `prepost_*.yaml`. |
+| `drpai/model_dir.py` | Model folder validation and the `prepost_*.yaml` parser, shared by the host preflight and the board runtime. |
+| `drpai/native/` | The vendored `DrpAiRuntimeWrapper` of RUHMI 3.0, the `extern "C"` shim, the ctypes binding, and the board build of the shim. |
 | `drpai/types.py` | The result types. |
 | `drpai/preprocess.py` | Preprocessing utilities. |
 | `drpai/ops.py` | Activation, threshold, and suppression utilities. |
@@ -380,7 +381,7 @@ The following table lists the files that you read or change when you add a model
 | `apps/board_runner/inference_runner.py` | Applies the overrides, times the stages, and converts the results to payloads. |
 | `cli/config.py` | `VALID_MODELS`. |
 | `models_config.yaml` | Label maps and tuning values. |
-| `drpai/models/hrnetv2.py`, `yolox.py`, `yolov8_detect.py`, `yolov8_obb.py`, `mediapipe.py` | Reference implementations. |
+| `drpai/models/hrnetv2.py`, `yolox.py`, `yolov8_detect.py`, `mediapipe.py` | Reference implementations. |
 
 ## API Entries
 
@@ -412,6 +413,9 @@ Detections(boxes: np.ndarray, scores: np.ndarray, labels: np.ndarray)
 OBBDetections(centers: np.ndarray, sizes: np.ndarray, angles: np.ndarray,
               scores: np.ndarray, labels: np.ndarray)
 ```
+
+Note: OBB detection with this result type is not available. It is not verified on hardware with
+RUHMI 3.0. You can use it with your own model, but correct results are not guaranteed.
 
 - Explanation
     - Result of a detector with oriented boxes. The evaluation converts the center, the size, and the angle into four polygon corners, so the angle convention must match the ground truth:

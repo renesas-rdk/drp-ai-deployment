@@ -29,7 +29,7 @@
     {
       "name": "mediapipe",
       "model": "mediapipe",
-      "model_path": "examples/mediapipe_hand_landmark/mp_handlandmark_fhd_crop",
+      "model_path": "examples/mediapipe_hand_landmark/mediapipe_hand_landmark",
       "detection": {
         "images": ["datasets_ground_truth/mediapipe_hand_keypoints/images/IMG_00000002.jpg"]
       },

@@ -5,16 +5,29 @@ compiled for the DRP-AI accelerator. It describes the settings file, the command
 reports, the meaning of each metric, and the ground-truth datasets. To set up the board and
 the host PC for the first time, see the [README](../README.md).
 
-- [Settings File](#settings-file)
-- [Command Line](#command-line)
-- [Worked Examples](#worked-examples)
-- [Output](#output)
-- [Understanding the Numbers](#understanding-the-numbers)
-- [Ground-Truth Datasets](#ground-truth-datasets)
-- [Model Tuning](#model-tuning)
-- [Exit Codes](#exit-codes)
-- [Troubleshooting](#troubleshooting)
-- [Standalone Tools](#standalone-tools)
+- [DRP-AI Deployment User Guide](#drp-ai-deployment-user-guide)
+  - [Settings File](#settings-file)
+    - [`board`](#board)
+    - [`defaults`](#defaults)
+    - [`runs`](#runs)
+    - [Value Resolution](#value-resolution)
+  - [Command Line](#command-line)
+  - [Worked Examples](#worked-examples)
+  - [Output](#output)
+  - [Understanding the Numbers](#understanding-the-numbers)
+    - [Sample Matching](#sample-matching)
+    - [Detection and OBB Metrics](#detection-and-obb-metrics)
+    - [Keypoint Metrics](#keypoint-metrics)
+    - [Threshold Applicability](#threshold-applicability)
+    - [Profiling Numbers](#profiling-numbers)
+  - [Ground-Truth Datasets](#ground-truth-datasets)
+    - [Create a Dataset](#create-a-dataset)
+    - [Dataset Format](#dataset-format)
+    - [Bundled Datasets](#bundled-datasets)
+  - [Model Tuning](#model-tuning)
+  - [Exit Codes](#exit-codes)
+  - [Troubleshooting](#troubleshooting)
+  - [Standalone Tools](#standalone-tools)
 
 ## Settings File
 
@@ -22,7 +35,7 @@ By default, `drpai.py` reads `settings.json` in the repository root. To use anot
 add `--config <path>`. The file has three top-level keys: `board`, `defaults`, and `runs`.
 
 The following example defines two runs. The first run uses the MediaPipe model that the
-repository bundles. The second run uses a YOLOX model compiled by the DRP-AI TVM tutorial:
+repository bundles. The second run uses a YOLOX hand detection model compiled with RUHMI MPU DRP-AI3 v3.0.0:
 
 ```json
 {
@@ -56,7 +69,7 @@ repository bundles. The second run uses a YOLOX model compiled by the DRP-AI TVM
     {
       "name": "mediapipe_eval",
       "model": "mediapipe",
-      "model_path": "examples/mediapipe_hand_landmark/mp_handlandmark_fhd_crop",
+      "model_path": "examples/mediapipe_hand_landmark/mediapipe_hand_landmark",
       "detection": {
         "images": ["datasets_ground_truth/mediapipe_hand_keypoints/images/IMG_00000002.jpg"]
       },
@@ -68,7 +81,7 @@ repository bundles. The second run uses a YOLOX model compiled by the DRP-AI TVM
       "name": "yolox_eval",
       "model": "yolox",
       "model_key": "yolox_hand",
-      "model_path": "/home/<user>/yolox_hand_fhd_crop",
+      "model_path": "/home/<user>/yolox_hand",
       "evaluation": {
         "dataset": "datasets_ground_truth/yolox_hand_bbox",
         "iou_thres": 0.45
@@ -89,7 +102,7 @@ The `board` object describes the target board and the login method:
 | `host` | string | Yes | Host name or IP address of the board. |
 | `user` | string | Yes | SSH login user. |
 | `workspace` | string | Yes | Absolute path of the board-side directory that receives the repository mirror, the model folders, and the job directories (`.drpai_runs/`). The directory must exist. |
-| `venv` | string | No | Absolute path of the Python virtual environment on the board that holds the MERA and TVM wheels. The tool activates it before it starts the board job. A non-interactive SSH session does not activate any environment, so the tool can only find the environment through this key. Without it, the tool uses the system `python3`. |
+| `venv` | string | No | Absolute path of the Python virtual environment on the board. The tool activates it before it starts the board job. A non-interactive SSH session does not activate any environment, so the tool can only find the environment through this key. Without it, the tool uses the system `python3`. |
 | `password_env` | string | No | Name of the environment variable that holds the SSH password, for example `BOARD_PASSWORD`. The settings file never contains the password. Requires `sshpass` on the host PC. |
 | `ssh_key` | string | No | Path of the SSH private key, passed to `ssh -i`. |
 
@@ -140,7 +153,7 @@ subset:
 | Key | Type | Required | Description |
 | --- | --- | --- | --- |
 | `name` | string | Yes | Name of the report directory `reports/<name>/`. A single path component: no `/`, and not `.` or `..`. |
-| `model` | string | Yes | `hrnetv2`, `mediapipe`, `yolov8_detect`, `yolov8_obb`, or `yolox`. |
+| `model` | string | Yes | `hrnetv2`, `mediapipe`, `yolov8_detect`, or `yolox`. |
 | `model_path` | string | Yes | Host-side path of the compiled model folder. The tool mirrors it to `<workspace>/<folder_name>/`. |
 | `model_key` | string | No | Key in `models_config.yaml` that supplies the label map and the tuning overrides. Detection models only. |
 | `models_config` | string | No | Tuning file for this run. |
@@ -230,16 +243,15 @@ Each example is one entry for the `runs` list. Add the entry to `settings.json`,
 select it with `--run <name>`. The examples run against the bundled ground-truth datasets.
 
 The MediaPipe model is bundled in `examples/mediapipe_hand_landmark/`. You can compile the
-other models with the DRP-AI TVM model compilation tutorials. The RZ/V2H RDK model zoo
-repositories in the following table also publish them:
+other models with RUHMI MPU DRP-AI3 v3.0.0. The RZ/V2H RDK model zoo repositories in the
+following table also publish them:
 
 | Model | Source repository | Folder |
 | --- | --- | --- |
 | MediaPipe hand landmarks | [`rzv_pose_estimation`](https://github.com/renesas-rdk/rzv_pose_estimation) | `config/models/mediapipe_hand_landmark/` |
 | HRNetV2 hand keypoints | [`rzv_pose_estimation`](https://github.com/renesas-rdk/rzv_pose_estimation) | `config/models/hrnetv2_hand_landmark/` |
-| YOLOX hand detection | [`rzv_object_detection`](https://github.com/renesas-rdk/rzv_object_detection) | `config/models/yolox_hand/` |
-| YOLOv8 rock-paper-scissors | [`rzv_object_detection`](https://github.com/renesas-rdk/rzv_object_detection) | `config/models/yolov8n_rps/` |
-| YOLOv8 OBB soft objects | [`rzv_soft_objects_detection`](https://github.com/renesas-rdk/rzv_soft_objects_detection) | `config/models/yolov8n_obb_soft_objects/` |
+| YOLOX hand detection | [`rzv_pose_estimation`](https://github.com/renesas-rdk/rzv_pose_estimation) | `config/models/yolox_hand/` |
+| YOLOX soft objects detection | [`rzv_soft_objects_detection`](https://github.com/renesas-rdk/rzv_soft_objects_detection) | `config/models/yolox_soft_objects/` |
 
 Replace `<model_folder>` in each example with the path of the compiled model folder on the
 host PC. The name of the folder does not matter.
@@ -250,7 +262,7 @@ MediaPipe hand landmarks, task `keypoint_2d`:
 {
   "name": "mediapipe_eval",
   "model": "mediapipe",
-  "model_path": "examples/mediapipe_hand_landmark/mp_handlandmark_fhd_crop",
+  "model_path": "examples/mediapipe_hand_landmark/mediapipe_hand_landmark",
   "detection": { "images": ["datasets_ground_truth/mediapipe_hand_keypoints/images/IMG_00000002.jpg"] },
   "evaluation": { "dataset": "datasets_ground_truth/mediapipe_hand_keypoints" }
 }
@@ -279,27 +291,15 @@ YOLOX hand detection, task `detection`:
 }
 ```
 
-YOLOv8 rock-paper-scissors, task `detection` with three classes:
+YOLOX soft objects detection, task `detection` with five classes:
 
 ```json
 {
-  "name": "yolov8_rps_eval",
-  "model": "yolov8_detect",
-  "model_key": "yolov8_rps",
+  "name": "yolox_soft_objects_eval",
+  "model": "yolox",
+  "model_key": "yolox_soft_objects",
   "model_path": "<model_folder>",
-  "evaluation": { "dataset": "datasets_ground_truth/yolov8_rps" }
-}
-```
-
-YOLOv8 OBB soft objects, task `obb_detection`:
-
-```json
-{
-  "name": "yolov8_obb_eval",
-  "model": "yolov8_obb",
-  "model_key": "yolov8n_obb_soft_objects",
-  "model_path": "<model_folder>",
-  "evaluation": { "dataset": "datasets_ground_truth/yolov8_obb_soft_objects" }
+  "evaluation": { "dataset": "datasets_ground_truth/yolox_soft_objects" }
 }
 ```
 
@@ -310,11 +310,10 @@ The following table shows the result of each example on the bundled datasets:
 
 | Run | Result |
 | --- | --- |
-| `mediapipe_eval` | mean EPE 3.80 px, NME 0.0245, PCK 0.914 |
-| `hrnetv2_eval` | NME 0.0217, PCK 0.933 |
-| `yolox_eval` | precision 0.80, recall 0.80, mAP at 0.50 0.80 |
-| `yolov8_rps_eval` | precision 1.00, recall 1.00, mAP at 0.50 1.00 |
-| `yolov8_obb_eval` | precision 1.00, recall 1.00, mAP at 0.50 1.00 |
+| `mediapipe_eval` | mean EPE 4.08 px, NME 0.0262, PCK 0.952 |
+| `hrnetv2_eval` | mean EPE 3.99 px, NME 0.0249, PCK 0.933 |
+| `yolox_eval` | precision 0.40, recall 0.40, mAP at 0.50 0.40 |
+| `yolox_soft_objects_eval` | precision 0.90, recall 0.90, mAP at 0.50 0.90 |
 
 ## Output
 
@@ -367,6 +366,10 @@ against the wrong image.
 
 ### Detection and OBB Metrics
 
+Note: Oriented bounding box (OBB) detection with the `OBBDetections` result type is not available. It is not verified
+on hardware with RUHMI 3.0. You can use it with your own model, but correct results are not
+guaranteed.
+
 The evaluator matches predictions to ground-truth objects of the same class, per image. OBB
 detection uses the IoU of the four-corner polygons; detection uses the IoU of axis-aligned
 boxes. The following table lists the metrics:
@@ -411,13 +414,13 @@ about 150 px, `0.05` is about 7.5 px.
 
 The following table shows which settings affect which models:
 
-| Setting | `yolox`, `yolov8_detect` | `yolov8_obb` | `hrnetv2`, `mediapipe` |
-| --- | --- | --- | --- |
-| `conf_thres` | Yes | Yes | No |
-| `iou_thres` | Yes (not mAP) | Yes (not mAP) | No |
-| `pck_thres` | No | No | Yes |
-| `strict`, `export_json`, `export_csv`, `visualize` | Yes | Yes | Yes |
-| `warmup_samples`, `profiling` | Yes | Yes | Yes |
+| Setting | `yolox`, `yolov8_detect` | `hrnetv2`, `mediapipe` |
+| --- | --- | --- |
+| `conf_thres` | Yes | No |
+| `iou_thres` | Yes (not mAP) | No |
+| `pck_thres` | No | Yes |
+| `strict`, `export_json`, `export_csv`, `visualize` | Yes | Yes |
+| `warmup_samples`, `profiling` | Yes | Yes |
 
 `conf_thres` and the model-side `score_threshold` in `models_config.yaml` both filter
 predictions, and the higher value applies. Keep the two values aligned; otherwise a change to
@@ -538,7 +541,7 @@ A dataset folder has the following layout:
 | --- | --- | --- |
 | `dataset_name` | string | Name of the dataset folder. |
 | `schema_version` | string | `drpai_ground_truth_v1`. |
-| `target_model.model_name` | string | `hrnetv2`, `mediapipe`, `yolov8_detect`, `yolov8_obb`, or `yolox`. The tool stops the run if this value differs from the `model` of the run. |
+| `target_model.model_name` | string | `hrnetv2`, `mediapipe`, `yolov8_detect`, or `yolox`. The tool stops the run if this value differs from the `model` of the run. |
 | `target_model.model_artifact` | string | Name of the compiled model folder. For information only. |
 | `task` | string | `keypoint_2d`, `detection`, or `obb_detection`. |
 | `coordinate_format` | string | `absolute_pixel`. |
@@ -597,9 +600,7 @@ The repository provides the following datasets:
 | `hrnetv2_hand_keypoints` | `hrnetv2` | `keypoint_2d` | 5 | 5 | 224 x 224 | `hand` |
 | `mediapipe_hand_keypoints` | `mediapipe` | `keypoint_2d` | 5 | 5 | 224 x 224 | `hand` |
 | `yolox_hand_bbox` | `yolox` | `detection` | 5 | 5 | 224 x 224 | `hand` |
-| `yolov8_rps` | `yolov8_detect` | `detection` | 5 | 7 | 640 x 640 | `Paper`, `Rock`, `Scissors` |
-| `yolov8_obb_soft_objects` | `yolov8_obb` | `obb_detection` | 5 | 10 | 640 x 640 | `egg`, `coke` |
-
+| `yolox_soft_objects` | `yolox` | `detection` | 5 | 10 | 640 x 640 | `carrot`, `coke`, `egg`, `pp_cup`, `sponge` (interim: only `coke` and `egg` have objects) |
 ## Model Tuning
 
 `models_config.yaml` in the repository root holds the label maps and the preprocess and
@@ -607,14 +608,15 @@ postprocess settings of the detection models. A run uses an entry through `model
 
 ```yaml
 models:
-  yolov8_rps:
+  yolox_soft_objects:
     names:
-      0: paper
-      1: rock
-      2: scissor
-    postprocess:
-      pre_nms_topk: 150
-      max_detections: 20
+      0: carrot
+      1: coke
+      2: egg
+      3: pp_cup
+      4: sponge
+    preprocess:
+      model_color_space: bgr
 ```
 
 The entry keys have the following effects:
@@ -640,7 +642,7 @@ can be changed safely later.
 | `0` | Success | - |
 | `1` | Configuration or usage error, before any board contact | Invalid `settings.json`, unknown `model_key`, missing path, dataset that does not match the model, invalid run name |
 | `2` | Transfer or SSH failure | Board not reachable, login rejected, missing or read-only workspace, `rsync` error |
-| `3` | Board job failure | Model load error, MERA error, unknown tuning key, image decoding error |
+| `3` | Board job failure | Native runtime build error, missing `/dev/drpai0`, model load error, unknown tuning key, image decoding error |
 | `4` | Evaluation or profiling failure | Prediction that does not match a sample under `strict`, invalid prediction set |
 | `5` | One or more runs failed with `--keep-going` | At least one run failed, and the other runs completed |
 
@@ -652,7 +654,11 @@ The following table lists common problems:
 
 | Symptom | Cause | Solution |
 | --- | --- | --- |
-| `ModuleNotFoundError: No module named 'mera'` in `board_stderr.log` | The board job runs without the virtual environment. | Set `board.venv` to the absolute path of the virtual environment. |
+| Exit code `1`: `... is a RUHMI 2.x (MERA) model folder` | `model_path` points to a model compiled with DRP-AI TVM (RUHMI 2.x). | Compile the model with RUHMI MPU DRP-AI3 v3.0.0. |
+| Exit code `1`: `missing prepost_*.yaml` or `missing <file>` | The RUHMI 3.0 model folder is incomplete. | Copy the complete output folder of the DRP-AI Translator i8. |
+| Exit code `3`: `native runtime build failed`, with `linux/drpai.h: No such file or directory` | The DRP-AI driver header is missing on the board. | Use the RZ/V2H RDK Ubuntu image, which includes `/usr/include/linux/drpai.h`. |
+| Exit code `3`: `native runtime build failed`, with `C++ compiler 'g++' not found` | The board has no C++ compiler. | Run `sudo apt install -y g++` on the board. |
+| Exit code `3`: `DRP-AI device /dev/drpai0 not found` | The DRP-AI driver is not loaded. | Check the board image and the driver with `ls -l /dev/drpai0`. |
 | Exit code `1`: `run name must be a single path component` | `name` contains `/`, or is `.` or `..`. | Rename the run. |
 | Exit code `1`: `dataset target model ... does not match run model ...` | `target_model.model_name` of the dataset differs from `model` of the run. | Select the matching dataset, or correct `dataset_meta.json`. |
 | Exit code `1`: `sample_id ... does not match image filename stem ...` | A `sample_id` differs from its image file name. | Rename the image or the sample. |
@@ -661,7 +667,7 @@ The following table lists common problems:
 | Python traceback that ends with `FileNotFoundError: [Errno 2] No such file or directory: 'sshpass'` (exit code `1`) | `password_env` is set, but `sshpass` is not installed. | Run `sudo apt install -y sshpass`, or use key-based login. |
 | Exit code `2`: `workspace does not exist` | The workspace directory is missing on the board. | Create the workspace and the virtual environment on the board. See the [README](../README.md). |
 | Exit code `2`: connection refused or permission denied | Wrong `host`, `user`, or credentials. | Check that `ssh <user>@<host>` works in a terminal. |
-| Exit code `3`: the board job fails during model load | The model folder is incomplete, or it does not match the runtime on the board. | Check `board_stderr.log`. Check that the folder contains `mera.plan` and the `sub_*` directories. |
+| Exit code `3`: `drpai_load failed: model load failed` | The model folder is damaged, or the model does not fit in the DRP-AI memory area. | Check the `DrpAiRuntimeWrapper` messages in `board_stderr.log`. |
 | Exit code `3`: duplicate profiling `prediction_id` | Two images in `detection.images` have the same file name. | Give each image a unique file name. |
 | Exit code `1`: `model_path not found`, `models_config not found`, or a missing image | A path of the run does not exist on the host PC. | Correct the path. The message names the run and the path. |
 | `Cannot match prediction image to GT sample` from `python_evaluation_tool.py` | The prediction set was scored against another dataset, or the dataset has two images with the same file name. | Use the dataset of the run, and give each image a unique file name. |
@@ -705,7 +711,7 @@ To run one image through a model:
 ```bash
 python3 -m apps.drpai_demo.demo_app \
   --model mediapipe \
-  --model_path ../mp_handlandmark_fhd_crop \
+  --model_path ../mediapipe_hand_landmark \
   --image /tmp/hand.jpg
 ```
 

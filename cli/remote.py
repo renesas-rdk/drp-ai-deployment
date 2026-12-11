@@ -130,7 +130,7 @@ def sync_repository(
 
 
 def sync_model(board: BoardConfig, model_path: Path, *, verbose: bool = False) -> str:
-    """Mirror one compiled MERA deployment folder to <workspace>/<basename>/, with
+    """Mirror one RUHMI 3.0 model folder to <workspace>/<basename>/, with
     --delete. Returns the board-side path."""
     basename = Path(model_path).name
     remote_path = f"{board.workspace}/{basename}/"
@@ -157,17 +157,40 @@ def stage_job(
 def build_run_job_command(
     board: BoardConfig, *, job_path: str, out_path: str, debug: bool = False
 ) -> str:
-    """Build the remote shell command that runs the board job. Activates the venv
-    explicitly, since non-interactive ssh sessions don't source ~/.bashrc."""
-    parts = [f"cd {shlex.quote(f'{board.workspace}/drp-ai-deployment')}"]
-    if board.venv:
-        parts.append(f". {shlex.quote(f'{board.venv}/bin/activate')}")
+    """Build the remote shell command that runs the board job."""
+    parts = _repo_command_prefix(board, f"{board.workspace}/drp-ai-deployment")
     prefix = "DEBUG=1 " if debug else ""
     parts.append(
         f"{prefix}python3 -m apps.board_runner.run_job "
         f"--job {shlex.quote(job_path)} --out {shlex.quote(out_path)}"
     )
     return " && ".join(parts)
+
+
+def _repo_command_prefix(board: BoardConfig, remote_repo_root: str) -> list[str]:
+    """Shell steps that enter the board repository and activate the venv. The venv is
+    activated explicitly, because non-interactive ssh sessions do not source ~/.bashrc."""
+    parts = [f"cd {shlex.quote(remote_repo_root)}"]
+    if board.venv:
+        parts.append(f". {shlex.quote(f'{board.venv}/bin/activate')}")
+    return parts
+
+
+def build_native_runtime(board: BoardConfig, remote_repo_root: str, *, verbose: bool = False) -> None:
+    """Build the DRP-AI shim library on the board, or reuse its cache entry.
+
+    Raises RemoteError with exit code 3 (board error) and the remote output when
+    the build fails, so the run stops before any model loads."""
+    command = " && ".join(
+        _repo_command_prefix(board, remote_repo_root) + ["python3 -m drpai.native.loader --build"]
+    )
+    proc = run_ssh_command(board, command, verbose=verbose)
+    if proc.returncode != 0:
+        raise RemoteError(
+            f"native runtime build failed on {board.user}@{board.host} (exit {proc.returncode}):\n"
+            f"{proc.stdout}{proc.stderr}".rstrip(),
+            exit_code=3,
+        )
 
 
 def execute_job(

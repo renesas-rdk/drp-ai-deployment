@@ -107,7 +107,7 @@ class BaseModel(AbstractBase):
         model_path: Optional[str] = None,
         *,
         device: str = "DRPAI_BUILTIN_MEM",
-        start_address: int = 0x240000000,
+        start_address: Optional[int] = None,
         frequency_index: int = 1,
         target: Optional[str] = None,
     ) -> bool:
@@ -119,29 +119,35 @@ class BaseModel(AbstractBase):
         perform custom loading).
 
         Args:
-            model_path: Path to the compiled MERA deployment directory, or `None`
-                to mark the model loaded without attaching a runtime.
-            device: Memory model for the runner, `"DRPAI_BUILTIN_MEM"` or
-                `"DRPAI_CPU_MEM"`.
-            start_address: Physical base address of the DRP-AI reserved memory
-                region. The default suits the RZ/V2H-RDK; a board whose reserved
-                region differs needs this passed explicitly.
-            frequency_index: DRP-AI clock index, 1 being the fastest.
-            target: MERA target, defaulting to `mera.Target.IP`.
+            model_path: Path to the RUHMI 3.0 model folder, or `None` to mark
+                the model loaded without attaching a runtime.
+            device: Accepted for compatibility. Any value other than
+                `"DRPAI_BUILTIN_MEM"` logs a warning and has no effect.
+            start_address: Physical address in the DRP-AI memory area at which
+                the model is placed. `None` uses the start of the area that the
+                driver reports.
+            frequency_index: DRP-AI clock divider index passed to the driver,
+                clamped to 1 to 127. 1 is the fastest, and a larger value lowers
+                the clock and increases latency.
+            target: Accepted for compatibility and ignored.
 
         Returns:
             `True` once the model is marked loaded.
 
         Raises:
-            RuntimeError: If the MERA runtime is unavailable or the deployment
+            drpai.model_dir.ModelDirError: If the folder is not a RUHMI 3.0
+                model folder.
+            RuntimeError: If the native runtime cannot be built or the model
                 fails to load.
         """
         if model_path is None:
-            # Allow subclasses to override load behaviour without requiring MERA
+            # Subclasses that load their own resources call load() without a path.
             self._loaded = True
             return True
 
-        # Create the default DRP-AI runtime (MERA-backed) and attach it.
+        # A second load replaces the runtime, so release the driver resources of the first.
+        if self.runtime is not None and hasattr(self.runtime, "close"):
+            self.runtime.close()
         self.runtime = DRPAIRuntime(
             model_path, device=device, start_address=start_address, frequency_index=frequency_index, target=target
         )

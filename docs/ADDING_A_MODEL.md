@@ -2,14 +2,14 @@
 
 This guide describes how to add a model that the DRP-AI Deployment tool does not support, so that
 the tool measures the accuracy and the performance of the model on the RZ/V2H RDK. It is for a developer
-who has compiled the model with DRP-AI TVM. At the end, you have the evaluation report and the profiling
-report of the model.
+who has compiled the model with RUHMI MPU DRP-AI3 v3.0.0. At the end, you have the evaluation report and
+the profiling report of the model.
 
 If the model is a new compiled version of a supported type, for example a YOLOX model trained on your own
 data, you do not need this guide. Add a run with the supported `model` name, as described in
 [Worked Examples](USER_GUIDE.md#worked-examples) of the User Guide.
 
-The guide uses the YOLOX-S model of [How to install and run Python API](https://github.com/renesas-rz/rzv_drp-ai_tvm/tree/main/how-to/python) (`how-to/python`) of DRP-AI TVM as the example.
+The guide uses the YOLOX-S model of [How to convert yolox_onnx models](https://github.com/renesas/ruhmi-mpu-drp-ai3/blob/main/docs/model_list/how_to_convert/How_to_convert_yolox_onnx_models.md) of RUHMI MPU DRP-AI3 as the example.
 
 For the shared utilities, the contracts in detail, and the debugging procedures, see the [Model Reference](MODEL_REFERENCE.md).
 
@@ -21,14 +21,19 @@ existing model file of the same task:
 | Task | Result type | Metrics | Start from |
 | --- | --- | --- | --- |
 | `detection` | `Detections` | Precision, recall, and mean average precision (mAP) | `drpai/models/yolox.py`, `drpai/models/yolov8_detect.py` |
-| `obb_detection` | `OBBDetections` | The same metrics with oriented boxes | `drpai/models/yolov8_obb.py` |
+| `obb_detection` | `OBBDetections` | The same metrics with oriented boxes (not available, see the note) | - |
 | `keypoint_2d` | `Keypoints` | End-point error (EPE) and percentage of correct keypoints (PCK) | `drpai/models/hrnetv2.py` (heatmaps), `drpai/models/mediapipe.py` (coordinates) |
 
 A model with another task, for example image classification, is not supported.
 
+Note: Oriented bounding box (OBB) detection with the `OBBDetections` result type is not available.
+It is not verified on hardware with RUHMI 3.0. You can use it with your own model, but correct
+results are not guaranteed.
+
 You need the following items:
 
-- The compiled model folder (`mera.plan`, `sub_*`, `preprocess/`).
+- The compiled model folder of the DRP-AI Translator i8 (`prepost_*.yaml`, `addr_map.txt`,
+  `data_in_list.txt`, `data_out_list.txt`, `weight.bin`, `drp_*`, `aimac_*`, `preprocess/`).
 - The compile script and the compile command that produced the folder.
 - Images with annotations for evaluation mode.
 
@@ -99,13 +104,27 @@ postprocess(self, model_output: Any) -> Detections | OBBDetections | Keypoints
 
 ### YOLOX-S Example
 
-The YOLOX-S model is compiled as described in `how-to/python` of DRP-AI TVM. It returns one tensor of
-shape (1, 8400, 85). The following code is adapted from `how-to/python/yolox/preproc.py` and `postproc.py` to
-`drpai/models/` next to the model file:
+The YOLOX-S model is converted and cut as described in [How to convert yolox_onnx models](https://github.com/renesas/ruhmi-mpu-drp-ai3/blob/main/docs/model_list/how_to_convert/How_to_convert_yolox_onnx_models.md), and
+compiled with `tutorials/compile_onnx_model_quant.py` as follows. The normalization values make the
+calibration input RGB with values 0 to 255:
+
+```bash
+python3 compile_onnx_model_quant.py ./yolox-s_cut.onnx \
+    -o yolox_s_cut \
+    -t $SDK -d $TRANSLATOR -c $QUANTIZER \
+    --images /path/to/calibration_images \
+    --norm_mean "[0,0,0]" \
+    --norm_std "[0.0039215686,0.0039215686,0.0039215686]" \
+    -s 1,3,640,640
+```
+
+The compiled model returns three tensors of shape (1, 85, 80, 80), (1, 85, 40, 40), and (1, 85, 20, 20).
+Write the following code to `drpai/models/yolox_drpai.py`. The example also uses
+[`demo_utils.py`](https://github.com/Megvii-BaseDetection/YOLOX/blob/0.3.0/yolox/utils/demo_utils.py) of YOLOX 0.3.0 in `drpai/models/` for the decoding and the NMS:
 
 ```python
 """
-YOLOX-S of rzv_drp-ai_tvm how-to/python, compiled without the cut.
+YOLOX-S COCO, compiled with RUHMI MPU DRP-AI3 v3.0.0 with the cut at the head concatenations.
 """
 
 from __future__ import annotations
@@ -137,8 +156,10 @@ class YOLOXDRPAIModel(BaseModel):
 
     def postprocess(self, model_output: Any) -> Detections:
         model_in_shape = (640, 640)
-        output = np.asarray(model_output, dtype=np.float32)  # one output: a bare array, no output_*.bin
-        output = output.reshape(1, 8400, -1)
+        # Three outputs in a list, (1, 85, H, W) each, no output_*.bin files
+        outputs = [np.asarray(o, dtype=np.float32).reshape(1, o.shape[1], -1) for o in model_output]
+        output = np.concatenate(outputs, 2)
+        output = output.transpose(0,2,1)       # Transpose to (1, 8400, num_classes+5)
 
         # Run post-processing
         predictions = demo_postprocess(output[0], model_in_shape)
@@ -166,8 +187,8 @@ class YOLOXDRPAIModel(BaseModel):
 
 ## Step 2: Declare the Model
 
-The host checks the run before it contacts the board, and it cannot import the model registry, because
-the registry needs the MERA runtime of the board. Declare the model name in the following four files:
+The host checks the run before it contacts the board, and it does not import the model registry, so
+that the host check needs no board runtime. Declare the model name in the following four files:
 
 | File | Edit | Result if missing |
 | --- | --- | --- |
@@ -236,7 +257,7 @@ Add a run to `settings.json`. Set `--model-name` to the `model` of the run, beca
   "name": "yolox_s_drpai_eval",
   "model": "yolox_drpai",
   "model_key": "yolox_s_drpai_coco",
-  "model_path": "/path/to/yolox_onnx",
+  "model_path": "/path/to/yolox_s_cut",
   "detection": { "images": ["/path/to/val2017/000000002261.jpg"] },
   "evaluation": { "dataset": "datasets_ground_truth/coco_val_yolox_drpai" }
 }
@@ -275,7 +296,7 @@ The YOLOX-S model of this guide gives the following results on 100 random COCO v
 
 | Precision | Recall | mAP at 0.50 | mAP at 0.50:0.95 | Preprocess, inference, postprocess (mean) | FPS |
 | --- | --- | --- | --- | --- | --- |
-| 0.646 | 0.409 | 0.437 | 0.314 | 63.8 ms, 36.2 ms, 31.6 ms | 7.6 |
+| 0.651 | 0.438 | 0.467 | 0.335 | 51.5 ms, 25.8 ms, 48.3 ms | 7.96 |
 
 If the results are wrong, trace the tensors on the board. See
 [Trace Tensors on the Board](MODEL_REFERENCE.md#trace-tensors-on-the-board). To find the number, the
@@ -290,13 +311,13 @@ the other failures that are specific to a new model:
 | Symptom | Cause |
 | --- | --- |
 | `dataset target model ... does not match run model 'yolox_drpai'` (exit code `1`) | The dataset names another model. Create it with `--model-name yolox_drpai`, or edit `target_model.model_name` in `dataset_meta.json`. |
-| `YOLOX expects list/tuple outputs with multi-scale tensors [1,C,H,W]` in `board_stderr.log` (exit code `3`) | The run uses the built-in `yolox` model, which takes the cut model with one map per stride. Use the `yolox_drpai` model of this guide for the model compiled without the cut. |
+| `YOLOX expects list/tuple outputs with multi-scale tensors [1,C,H,W]` in `board_stderr.log` (exit code `3`) | The run uses the built-in `yolox` model, and the model is compiled without the cut and returns one (1, 8400, 85) tensor. Cut the ONNX model at the three head concatenations, as described in [YOLOX-S Example](#yolox-s-example), and compile it again. |
 | `Model 'yolox_drpai' does not expose a 'postprocess' config object` in `board_stderr.log` | The model entry in `models_config.yaml` has `preprocess:` or `postprocess:` keys, but the model has no configuration classes. Keep only `names`, or add the classes as described in [Configuration Classes](MODEL_REFERENCE.md#configuration-classes). |
 | `AttributeError` on the output in `postprocess()` | The model has one output and receives an `ndarray`, but the code expects a list. |
 | Boxes have the right shape but are small or offset in the image | The coordinates are in model input space, or a direct resize is mapped with `map_coordinates_to_original()`. |
 | The boxes lie on the objects, but the accuracy is low for some classes only | The class IDs of the dataset do not match the model. For COCO, create the dataset with `--classes`. |
 | The tensors look reasonable but the accuracy is close to zero | The preprocessing differs from the compile-time value, most often the scale or the channel order. |
-| `ModuleNotFoundError: No module named 'mera'` on the host PC | `drpai` was imported on the host PC. The MERA runtime exists only on the board. |
+| `NativeBuildError: building libdrpai_shim-....so failed` with `bad value 'cortex-a55' for '-mtune=' switch` on the host PC | A script loaded a model with `DRPAIRuntime` on the host PC. The native runtime builds and runs only on the board. |
 | `TypeError: int() argument must be ... not 'NoneType'` in `_draw_label()` in `board_stderr.log` | A box lies partly outside the image. Clamp the coordinates to the image bounds in `postprocess()`. |
 | Every cell is detected, or none is | Logits are treated as probabilities, or the other way round. |
 | Empty prediction (exit code `4`) for a keypoint model | `postprocess()` returns an empty `Keypoints` result. |

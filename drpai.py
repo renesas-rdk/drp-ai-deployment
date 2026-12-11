@@ -40,7 +40,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     output.add_argument("--no-visualize", dest="visualize", action="store_false")
 
     run_overrides = parser.add_argument_group("Run overrides (require --run to select exactly one entry)")
-    run_overrides.add_argument("--model-path", help="Compiled MERA deployment folder, host-side path")
+    run_overrides.add_argument("--model-path", help="Compiled RUHMI 3.0 model folder, host-side path")
     run_overrides.add_argument("--image", nargs="+", metavar="PATH", help="Detection-mode input images")
     run_overrides.add_argument("--dataset", help="Evaluation-mode ground-truth dataset folder")
 

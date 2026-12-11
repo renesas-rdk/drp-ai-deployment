@@ -1,0 +1,254 @@
+{
+  "schema_version": "drpai_ground_truth_v1",
+  "dataset_name": "yolox_soft_objects",
+  "target_model": {
+    "model_name": "yolox",
+    "model_artifact": "yolox_soft_objects"
+  },
+  "task": "detection",
+  "coordinate_format": "absolute_pixel",
+  "classes": [
+    {
+      "class_id": 0,
+      "class_name": "carrot"
+    },
+    {
+      "class_id": 1,
+      "class_name": "coke"
+    },
+    {
+      "class_id": 2,
+      "class_name": "egg"
+    },
+    {
+      "class_id": 3,
+      "class_name": "pp_cup"
+    },
+    {
+      "class_id": 4,
+      "class_name": "sponge"
+    }
+  ],
+  "samples": [
+    {
+      "sample_id": "image_20260414_140826_png.rf.138aca463165e4de4e22697d2dc3e81f",
+      "image": {
+        "path": "images/image_20260414_140826_png.rf.138aca463165e4de4e22697d2dc3e81f.jpg",
+        "width": 640,
+        "height": 640
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 2,
+          "class_name": "egg",
+          "bbox_xyxy_abs": [
+            203.5216252151102,
+            360.00000000000006,
+            260.5880000000001,
+            464.7728508237732
+          ],
+          "bbox_xywh_abs": [
+            203.5216252151102,
+            360.00000000000006,
+            57.06637478488989,
+            104.77285082377313
+          ]
+        },
+        {
+          "object_id": 1,
+          "class_id": 2,
+          "class_name": "egg",
+          "bbox_xyxy_abs": [
+            310.7109899054739,
+            361.568,
+            420.46501009452606,
+            475.294667
+          ],
+          "bbox_xywh_abs": [
+            310.7109899054739,
+            361.568,
+            109.75402018905214,
+            113.72666700000002
+          ]
+        }
+      ]
+    },
+    {
+      "sample_id": "image_20260414_140826_png.rf.3afdbfed618736f517b49774c4339a12",
+      "image": {
+        "path": "images/image_20260414_140826_png.rf.3afdbfed618736f517b49774c4339a12.jpg",
+        "width": 640,
+        "height": 640
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 2,
+          "class_name": "egg",
+          "bbox_xyxy_abs": [
+            203.5216252151102,
+            360.00000000000006,
+            260.5880000000001,
+            464.7728508237732
+          ],
+          "bbox_xywh_abs": [
+            203.5216252151102,
+            360.00000000000006,
+            57.06637478488989,
+            104.77285082377313
+          ]
+        },
+        {
+          "object_id": 1,
+          "class_id": 2,
+          "class_name": "egg",
+          "bbox_xyxy_abs": [
+            310.7109899054739,
+            361.568,
+            420.46501009452606,
+            475.294667
+          ],
+          "bbox_xywh_abs": [
+            310.7109899054739,
+            361.568,
+            109.75402018905214,
+            113.72666700000002
+          ]
+        }
+      ]
+    },
+    {
+      "sample_id": "image_20260414_140826_png.rf.ba5d636405896c66066133ae90076562",
+      "image": {
+        "path": "images/image_20260414_140826_png.rf.ba5d636405896c66066133ae90076562.jpg",
+        "width": 640,
+        "height": 640
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 2,
+          "class_name": "egg",
+          "bbox_xyxy_abs": [
+            203.5216252151102,
+            360.00000000000006,
+            260.5880000000001,
+            464.7728508237732
+          ],
+          "bbox_xywh_abs": [
+            203.5216252151102,
+            360.00000000000006,
+            57.06637478488989,
+            104.77285082377313
+          ]
+        },
+        {
+          "object_id": 1,
+          "class_id": 2,
+          "class_name": "egg",
+          "bbox_xyxy_abs": [
+            310.7109899054739,
+            361.568,
+            420.46501009452606,
+            475.294667
+          ],
+          "bbox_xywh_abs": [
+            310.7109899054739,
+            361.568,
+            109.75402018905214,
+            113.72666700000002
+          ]
+        }
+      ]
+    },
+    {
+      "sample_id": "image_20260414_145501_png.rf.8a2de08f003c2f2746eaf0dd9d863971",
+      "image": {
+        "path": "images/image_20260414_145501_png.rf.8a2de08f003c2f2746eaf0dd9d863971.jpg",
+        "width": 640,
+        "height": 640
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 1,
+          "class_name": "coke",
+          "bbox_xyxy_abs": [
+            58.318568954659995,
+            174.901333,
+            294.03443104534006,
+            334.11733300000003
+          ],
+          "bbox_xywh_abs": [
+            58.318568954659995,
+            174.901333,
+            235.71586209068005,
+            159.21600000000004
+          ]
+        },
+        {
+          "object_id": 1,
+          "class_id": 1,
+          "class_name": "coke",
+          "bbox_xyxy_abs": [
+            5.257099600286068,
+            421.6340734829969,
+            253.16734899576232,
+            600.784
+          ],
+          "bbox_xywh_abs": [
+            5.257099600286068,
+            421.6340734829969,
+            247.91024939547626,
+            179.1499265170031
+          ]
+        }
+      ]
+    },
+    {
+      "sample_id": "image_20260414_140911_png.rf.f37bd8a9bae582f309f21c17e163e3d5",
+      "image": {
+        "path": "images/image_20260414_140911_png.rf.f37bd8a9bae582f309f21c17e163e3d5.jpg",
+        "width": 640,
+        "height": 640
+      },
+      "objects": [
+        {
+          "object_id": 0,
+          "class_id": 2,
+          "class_name": "egg",
+          "bbox_xyxy_abs": [
+            94.77973584090455,
+            406.2746670000001,
+            208.16226415909557,
+            517.646667
+          ],
+          "bbox_xywh_abs": [
+            94.77973584090455,
+            406.2746670000001,
+            113.38252831819102,
+            111.3719999999999
+          ]
+        },
+        {
+          "object_id": 1,
+          "class_id": 2,
+          "class_name": "egg",
+          "bbox_xyxy_abs": [
+            418.1997389558883,
+            392.94133300000004,
+            538.2702610441119,
+            514.5093329999999
+          ],
+          "bbox_xywh_abs": [
+            418.1997389558883,
+            392.94133300000004,
+            120.07052208822358,
+            121.56799999999981
+          ]
+        }
+      ]
+    }
+  ]
+}

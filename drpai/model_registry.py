@@ -71,7 +71,7 @@ class ModelRegistry:
         """Create a model instance by name, without attaching a runtime.
 
         Runtime is intentionally omitted so a model can be constructed and
-        configured on a machine with no MERA installation. Use
+        configured on a machine without the DRP-AI driver. Use
         `create_with_runtime` or `BaseModel.load` to attach one later.
 
         Missing configs are filled in with the registered dataclass defaults, so
@@ -146,7 +146,7 @@ class ModelRegistry:
 
         Args:
             name: Registered model name.
-            model_path: Path to the compiled MERA deployment directory.
+            model_path: Path to the RUHMI 3.0 model folder.
             runtime_kwargs: Keyword arguments forwarded to `BaseModel.load`,
                 e.g. `device`, `start_address`, `frequency_index`.
             config: Preprocess config instance, as in `create`.
@@ -160,7 +160,7 @@ class ModelRegistry:
         Raises:
             KeyError: If `name` is not registered.
             TypeError: If a supplied config is of the wrong type.
-            RuntimeError: If the MERA runtime is unavailable or the deployment
+            RuntimeError: If the native runtime cannot be built or the model
                 fails to load.
         """
         runtime_kwargs = runtime_kwargs or {}

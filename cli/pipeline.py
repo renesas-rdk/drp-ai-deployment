@@ -156,6 +156,9 @@ def run_one_pass(
         remote_repo_root = remote.sync_repository(board, repo_root, verbose=verbose) if not dry_run else (
             f"{board.workspace}/drp-ai-deployment"
         )
+        if not dry_run:
+            print(f"[{label}] building native runtime on board...")
+            remote.build_native_runtime(board, remote_repo_root, verbose=verbose)
         remote_model_path = run.remote_model_path
         if remote_model_path is None:
             remote_model_path = (

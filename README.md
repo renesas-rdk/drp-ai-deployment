@@ -1,7 +1,7 @@
 # DRP-AI Deployment
 
-DRP-AI Deployment evaluates and profiles AI models compiled with DRP-AI TVM for the DRP-AI
-accelerator of the Renesas RZ/V2H. For a compiled model, it answers two questions:
+DRP-AI Deployment evaluates and profiles AI models compiled with RUHMI MPU DRP-AI3 v3.0.0
+(DRP-AI Translator i8) for the DRP-AI accelerator of the Renesas RZ/V2H. For a compiled model, it answers two questions:
 
 - Does the model produce correct results?
 - Is the model fast and light enough for the target?
@@ -33,11 +33,11 @@ The tool supports the following model types:
 | --- | --- | --- |
 | `mediapipe` | `keypoint_2d` | MediaPipe hand landmark |
 | `hrnetv2` | `keypoint_2d` | HRNetV2 hand keypoints |
-| `yolox` | `detection` | YOLOX hand detection |
-| `yolov8_detect` | `detection` | YOLOv8 rock-paper-scissors gesture detection |
-| `yolov8_obb` | `obb_detection` | YOLOv8 oriented bounding box (OBB) detection |
+| `yolox` | `detection` | YOLOX detection, with the output cut at the three head concatenations |
+| `yolov8_detect` | `detection` | YOLOv8 detection |
 
-The DRP-AI TVM model compilation tutorials compile these models.
+Compile the models with RUHMI MPU DRP-AI3 v3.0.0. The tool supports only RUHMI 3.0 model
+folders, and it rejects a RUHMI 2.x (MERA) folder before it contacts the board.
 
 ## Requirements
 
@@ -47,28 +47,35 @@ The host PC and the board need the following software:
 | --- | --- | --- |
 | OS | Ubuntu 24.04 LTS | Ubuntu 24.04 |
 | Python | 3.12 | 3.12 (system Python) |
-| Python packages | PyYAML (`python3-yaml`). Optional: `pandas`, for tables in the terminal. | `mera`, `mera2_runtime`, and `tvm` wheels from [DRP-AI TVM v2.8.0-hotfix2](https://github.com/renesas-rz/rzv_drp-ai_tvm/tree/v2.8.0-hotfix2/how-to/python); `python3-opencv` 4.6.0, preinstalled on the RZ/V2H RDK Ubuntu image |
-| Tools | `ssh`, `rsync`, and `sshpass` for password login | SSH server, `rsync`, `python3-venv` |
+| Python packages | PyYAML (`python3-yaml`). Optional: `pandas`, for tables in the terminal. | NumPy, PyYAML, and `python3-opencv` 4.6.0, preinstalled on the RZ/V2H RDK Ubuntu image |
+| Tools | `ssh`, `rsync`, and `sshpass` for password login | SSH server, `rsync`, `python3-venv`, `g++` |
+| DRP-AI | - | DRP-AI driver with `/dev/drpai0` and `/usr/include/linux/drpai.h`, included in the RZ/V2H RDK Ubuntu image |
 
 ## Setup
 
 ### Set Up the RZ/V2H RDK
 
-On Ubuntu 24.04, the system Python does not accept `pip` installations (PEP 668), so the MERA
-and TVM wheels go into a virtual environment. The virtual environment also uses the OpenCV
-4.6.0 package that is preinstalled on the RZ/V2H RDK Ubuntu image. The board needs internet
-access while `pip` installs the wheel dependencies.
+The tool builds a small native library on the board the first time it runs, so the board needs
+a C++ compiler and the DRP-AI driver header `linux/drpai.h`. The RZ/V2H RDK Ubuntu image
+includes the header. The tool needs no extra Python package on the board: NumPy, PyYAML, and
+OpenCV 4.6.0 come with the image, and a virtual environment reuses them.
 
 Run the following steps on the board:
 
-1. Install the Python `venv` module and `rsync`:
+1. Install the Python `venv` module, `rsync`, and the C++ compiler:
 
    ```bash
    sudo apt update
-   sudo apt install -y python3-venv rsync
+   sudo apt install -y python3-venv rsync g++
    ```
 
-2. Create the workspace and the virtual environment. Check that Python is 3.12 and OpenCV is
+2. Check that the DRP-AI device and its header exist:
+
+   ```bash
+   ls -l /dev/drpai0 /usr/include/linux/drpai.h
+   ```
+
+3. Create the workspace and the virtual environment. Check that Python is 3.12 and OpenCV is
    4.6.0:
 
    ```bash
@@ -77,30 +84,10 @@ Run the following steps on the board:
    python3 --version
    python3 -c "import cv2; print(cv2.__version__)"
    python3 -m venv --system-site-packages .venv
-   source .venv/bin/activate
    ```
 
    The `--system-site-packages` option gives the virtual environment access to the
-   preinstalled OpenCV package.
-
-3. Download the MERA and TVM wheels:
-
-   ```bash
-   TVM_REF=v2.8.0-hotfix2
-   BASE=https://raw.githubusercontent.com/renesas-rz/rzv_drp-ai_tvm/${TVM_REF}/how-to/python
-   for whl in \
-       mera-2.6.0-cp312-cp312-linux_aarch64.whl \
-       mera2_runtime-2.6.0-cp312-cp312-linux_aarch64.whl \
-       tvm-0.7.0.dev1619+g57142b014-cp312-cp312-linux_aarch64.whl; do
-     curl -fL -o "$whl" "$BASE/$whl"
-   done
-   ```
-
-4. Install the wheels into the virtual environment:
-
-   ```bash
-   pip install ./*.whl
-   ```
+   preinstalled NumPy, PyYAML, and OpenCV packages.
 
 The tool creates the rest of the workspace (the repository mirror, the model folders, and the
 job directories) when it runs.
@@ -156,8 +143,8 @@ Run the following steps on the host PC:
 
 ## Quick Start
 
-The repository includes a compiled MediaPipe hand landmark model in
-`examples/mediapipe_hand_landmark/`. The bundled `settings.json` runs it against the
+The repository includes a MediaPipe hand landmark model compiled with RUHMI MPU DRP-AI3
+v3.0.0 in `examples/mediapipe_hand_landmark/`. The bundled `settings.json` runs it against the
 `mediapipe_hand_keypoints` dataset. Run it to check the setup before you evaluate your own
 models:
 
@@ -170,13 +157,14 @@ models:
    ```
 
    The tool runs detection mode on one image and evaluation mode on the dataset, and prints the
-   path of each report.
+   path of each report. The first run also compiles the native runtime library on the board and
+   caches it in `~/.cache/drp-ai-deployment/`. Later runs reuse the cached library.
 
 3. Open `reports/summary.md`. It lists each run of the invocation with its status and its main
    metrics.
 
 4. Open `reports/mediapipe/evaluation/evaluation_summary.md`. The example gives a mean end-point
-   error (EPE) of about 3.80 px and a percentage of correct keypoints (PCK) of about 0.91.
+   error (EPE) of about 4.08 px and a percentage of correct keypoints (PCK) of about 0.95.
    `reports/mediapipe/evaluation/profiling_report.md` shows the latency, the CPU usage, and the
    memory usage.
 
@@ -192,3 +180,7 @@ licenses. See [drpai/models/LICENSE.md](drpai/models/LICENSE.md).
 
 The compiled MediaPipe hand landmark model in `examples/mediapipe_hand_landmark/` is
 distributed under the Apache License 2.0.
+
+`drpai/native/DrpAiRuntimeWrapper.h` and `drpai/native/DrpAiRuntimeWrapper.cpp` are
+unchanged copies from RUHMI MPU DRP-AI3 v3.0.0, distributed under the Apache License 2.0.
+See [drpai/native/LICENSE.md](drpai/native/LICENSE.md).

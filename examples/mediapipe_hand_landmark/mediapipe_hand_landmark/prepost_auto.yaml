@@ -1,0 +1,120 @@
+#######################################
+# Auto-generated minimal prepost (no pre/post)
+#######################################
+
+input_to_pre:
+  -
+    name: "pre_in_0"
+    order: "CHW"
+    shape: [3, 224, 224]
+    type: "fp32"
+
+input_to_body:
+  -
+    name: "input_1"       # must match ONNX input name
+    order: "HWC"
+    shape: [224, 224, 3]
+    type: "fp16"
+
+#######################################
+# Output data
+#######################################
+output_from_body:
+  -
+    name: "Identity"
+    shape: [63]
+    order: "C"
+    type: "fp16"
+  -
+    name: "Identity_1"
+    shape: [1]
+    order: "C"
+    type: "fp16"
+  -
+    name: "Identity_2"
+    shape: [1]
+    order: "C"
+    type: "fp16"
+  -
+    name: "Identity_3"
+    shape: [63]
+    order: "C"
+    type: "fp16"
+
+output_from_post:
+  -
+    name: "Identity_post"
+    shape: [63]
+    order: "C"
+    type: "fp16"
+  -
+    name: "Identity_1_post"
+    shape: [1]
+    order: "C"
+    type: "fp16"
+  -
+    name: "Identity_2_post"
+    shape: [1]
+    order: "C"
+    type: "fp16"
+  -
+    name: "Identity_3_post"
+    shape: [63]
+    order: "C"
+    type: "fp16"
+
+#######################################
+# Postprocess ([1,A,B,C]:Transpose HWC->CHW / others: none; then cast FP16->FP32 (-f float32) or memcopy for non-4-D (-f float16))
+#######################################
+postprocess:
+  -
+    src: ["Identity"]
+    dest: ["Identity_post"]
+    operations:
+      -
+        op : memcopy
+        param:
+          WORD_SIZE: 2 # FP16/2Byte
+  -
+    src: ["Identity_1"]
+    dest: ["Identity_1_post"]
+    operations:
+      -
+        op : memcopy
+        param:
+          WORD_SIZE: 2 # FP16/2Byte
+  -
+    src: ["Identity_2"]
+    dest: ["Identity_2_post"]
+    operations:
+      -
+        op : memcopy
+        param:
+          WORD_SIZE: 2 # FP16/2Byte
+  -
+    src: ["Identity_3"]
+    dest: ["Identity_3_post"]
+    operations:
+      -
+        op : memcopy
+        param:
+          WORD_SIZE: 2 # FP16/2Byte
+
+#######################################
+# Preprocess (cast FP32->FP16 [+ Transpose CHW->HWC for NCHW])
+#######################################
+preprocess:
+  -
+    src  : ["pre_in_0"]
+    dest : ["input_1"]
+    operations:
+    -
+      op: cast_fp16_fp32
+      param:
+        CAST_MODE: 1    # FP32 to FP16
+    -
+      op: transpose
+      param:
+        WORD_SIZE: 1    # 2Byte (fp16)
+        IS_CHW2HWC: 1   # CHW to HWC
+

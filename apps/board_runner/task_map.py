@@ -1,6 +1,6 @@
 """Model/task lookup shared by the board runner (apps.board_runner.inference_runner)
-and the host-side job builder (cli.job). Kept free of any drpai/mera import so the
-host side can use it without needing the board's vendor runtime installed."""
+and the host-side job builder (cli.job). Kept free of any drpai import so the
+host side can use it without the board runtime."""
 
 from __future__ import annotations
 
